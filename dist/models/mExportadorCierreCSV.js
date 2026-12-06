@@ -1,0 +1,75 @@
+import { mExportador } from "./mExportador.js";
+export class mExportadorCierreCSV extends mExportador {
+    _cierre;
+    constructor({ cierre }) {
+        super({
+            prefijoArchivo: "cierre_diario_bodega",
+            fecha: cierre.fecha,
+        });
+        this._cierre = cierre;
+    }
+    extension() {
+        return "csv";
+    }
+    mimeType() {
+        return "text/csv;charset=utf-8;";
+    }
+    escaparCelda(valor) {
+        const texto = String(valor);
+        if (/[",\r\n]/.test(texto)) {
+            return `"${texto.replace(/"/g, '""')}"`;
+        }
+        return texto;
+    }
+    fila(celdas) {
+        return celdas.map((c) => this.escaparCelda(c)).join(",");
+    }
+    construirContenido() {
+        const lineas = [];
+        // Encabezado del cierre
+        lineas.push(this.fila(["CIERRE DIARIO DE CAJA"]));
+        lineas.push(this.fila(["Fecha", this._cierre.fecha]));
+        lineas.push(this.fila(["Tasa BCV (Bs/USD)", this._cierre.tasaBCV.toFixed(2)]));
+        lineas.push("");
+        // Tabla de movimientos del día
+        lineas.push(this.fila([
+            "Ticket",
+            "Fecha",
+            "Contraparte",
+            "Operador",
+            "Tipo",
+            "Subtotal USD",
+            "IVA USD",
+            "Total USD",
+            "Total Bs",
+            "Detalle",
+        ]));
+        for (const tx of this._cierre.transacciones) {
+            const totalBs = +(tx.totalUSD * this._cierre.tasaBCV).toFixed(2);
+            lineas.push(this.fila([
+                tx.ticket,
+                tx.fecha,
+                tx.contraparte,
+                tx.usuario,
+                tx.etiquetaTipo(),
+                tx.subtotalUSD.toFixed(2),
+                tx.ivaUSD.toFixed(2),
+                tx.totalUSD.toFixed(2),
+                totalBs.toFixed(2),
+                tx.detalle.join(" | "),
+            ]));
+        }
+        lineas.push("");
+        lineas.push(this.fila(["RESUMEN DEL CIERRE"]));
+        lineas.push(this.fila(["Tickets procesados", this._cierre.cantidadTickets]));
+        lineas.push(this.fila(["Total Ventas USD", this._cierre.totalVentasUSD.toFixed(2)]));
+        lineas.push(this.fila(["Total Ventas Bs", this._cierre.totalVentasBs.toFixed(2)]));
+        lineas.push(this.fila(["IVA Recaudado USD", this._cierre.ivaRecaudadoUSD.toFixed(2)]));
+        lineas.push(this.fila(["Total Compras USD", this._cierre.totalComprasUSD.toFixed(2)]));
+        lineas.push(this.fila(["Total Compras Bs", this._cierre.totalComprasBs.toFixed(2)]));
+        lineas.push(this.fila(["Balance Neto USD", this._cierre.balanceNetoUSD.toFixed(2)]));
+        lineas.push(this.fila(["Balance Neto Bs", this._cierre.balanceNetoBs.toFixed(2)]));
+        // BOM UTF-8 para abrir tildes y ñ sin errores en Excel
+        return `\uFEFF${lineas.join("\r\n")}`;
+    }
+}

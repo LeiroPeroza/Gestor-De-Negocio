@@ -33,12 +33,224 @@ export class mInventario {
     get tasaActualBCV() {
         return this._tasaActualBCV;
     }
+    obtenerFechaLocalHoy() {
+        const hoy = new Date();
+        const anio = hoy.getFullYear();
+        const mes = String(hoy.getMonth() + 1).padStart(2, "0");
+        const dia = String(hoy.getDate()).padStart(2, "0");
+        return `${anio}-${mes}-${dia}`;
+    }
+    normalizarTexto(texto) {
+        return texto
+            .trim()
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
+    }
     agregarProducto(producto) {
         this._listaProductos.push(producto);
         this.guardarProductosEnStorage();
     }
+    actualizarProducto(codigo, productoActualizado) {
+        const indice = this._listaProductos.findIndex((p) => p.codigo === codigo);
+        if (indice === -1) {
+            return {
+                ok: false,
+                mensaje: "No se encontró el artículo que intentas actualizar.",
+            };
+        }
+        this._listaProductos[indice] = productoActualizado;
+        this.sincronizarCarritoConProducto(productoActualizado);
+        this.guardarProductosEnStorage();
+        return {
+            ok: true,
+            mensaje: `Artículo "${productoActualizado.nombre}" actualizado correctamente.`,
+        };
+    }
+    eliminarProducto(codigo) {
+        const enCarrito = this._carritoActual.some((item) => item.codigo === codigo);
+        if (enCarrito) {
+            return {
+                ok: false,
+                mensaje: "No puedes eliminar este artículo porque está en el ticket activo. Quítalo del ticket primero.",
+            };
+        }
+        const indice = this._listaProductos.findIndex((p) => p.codigo === codigo);
+        if (indice === -1) {
+            return {
+                ok: false,
+                mensaje: "No se encontró el artículo seleccionado.",
+            };
+        }
+        const [eliminado] = this._listaProductos.splice(indice, 1);
+        this.guardarProductosEnStorage();
+        return {
+            ok: true,
+            mensaje: `Artículo "${eliminado.nombre}" eliminado del catálogo.`,
+        };
+    }
+    sincronizarCarritoConProducto(producto) {
+        const carritoDepurado = [];
+        for (const item of this._carritoActual) {
+            if (item.codigo !== producto.codigo) {
+                carritoDepurado.push(item);
+                continue;
+            }
+            const cantidadValida = producto.validarCantidad(item.cantidad);
+            const stockValido = item.tipoOperacion === "compra" || item.cantidad <= producto.cantidad;
+            if (!cantidadValida || !stockValido) {
+                continue;
+            }
+            const subtotalUSD = producto.calcSubtotalUSD(item.cantidad);
+            const ivaUSD = producto.calcIVA(subtotalUSD);
+            carritoDepurado.push({
+                ...item,
+                nombre: producto.nombre,
+                precioUSD: producto.precioUSD,
+                unidad: producto.unidadMedida(),
+                esExentoIVA: producto.esExentoIVA,
+                subtotalUSD,
+                ivaUSD,
+                totalUSD: +(subtotalUSD + ivaUSD).toFixed(2),
+            });
+        }
+        this._carritoActual = carritoDepurado;
+    }
     buscarProducto(codigo) {
         return this._listaProductos.find((p) => p.codigo === codigo);
+    }
+    filtrarProductos(filtros) {
+        const termino = this.normalizarTexto(filtros.texto);
+        return this._listaProductos.filter((prod) => {
+            if (termino) {
+                const nombre = this.normalizarTexto(prod.nombre);
+                const codigo = this.normalizarTexto(prod.codigo);
+                if (!nombre.includes(termino) && !codigo.includes(termino)) {
+                    return false;
+                }
+            }
+            if (filtros.tipo !== "todos" && prod.tipo() !== filtros.tipo) {
+                return false;
+            }
+            if (filtros.fiscal === "exento" && !prod.esExentoIVA) {
+                return false;
+            }
+            if (filtros.fiscal === "gravado" && prod.esExentoIVA) {
+                return false;
+            }
+            if (filtros.stock === "bajo" && !prod.tieneStockBajo()) {
+                return false;
+            }
+            if (filtros.stock === "agotado" && prod.cantidad > 0) {
+                return false;
+            }
+            return true;
+        });
+    }
+    filtrarHistorial(filtros) {
+        const termino = this.normalizarTexto(filtros.texto);
+        const fechaFiltro = filtros.fecha.trim();
+        return this._historialTransacciones.filter((tx) => {
+            if (filtros.tipo !== "todos" && tx.tipo() !== filtros.tipo) {
+                return false;
+            }
+            if (fechaFiltro && tx.fecha !== fechaFiltro) {
+                return false;
+            }
+            if (termino) {
+                const ticket = this.normalizarTexto(tx.ticket);
+                const contraparte = this.normalizarTexto(tx.contraparte);
+                const detalle = this.normalizarTexto(tx.detalle.join(" "));
+                if (!ticket.includes(termino) &&
+                    !contraparte.includes(termino) &&
+                    !detalle.includes(termino)) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }
+    generarCierreDiario(fecha) {
+        const fechaObjetivo = fecha.trim() || this.obtenerFechaLocalHoy();
+        const transaccionesDia = this._historialTransacciones.filter((tx) => tx.fecha === fechaObjetivo);
+        let cantidadVentas = 0;
+        let cantidadCompras = 0;
+        let cantidadMixtas = 0;
+        let totalVentasUSD = 0;
+        let totalComprasUSD = 0;
+        let ivaRecaudadoUSD = 0;
+        for (const tx of transaccionesDia) {
+            if (tx.tipo() === "venta")
+                cantidadVentas++;
+            else if (tx.tipo() === "compra")
+                cantidadCompras++;
+            else
+                cantidadMixtas++;
+            totalVentasUSD += tx.impactoVentasUSD();
+            totalComprasUSD += tx.impactoComprasUSD();
+            ivaRecaudadoUSD += tx.ivaUSD;
+        }
+        totalVentasUSD = +totalVentasUSD.toFixed(2);
+        totalComprasUSD = +totalComprasUSD.toFixed(2);
+        ivaRecaudadoUSD = +ivaRecaudadoUSD.toFixed(2);
+        const balanceNetoUSD = +(totalVentasUSD - totalComprasUSD).toFixed(2);
+        return {
+            fecha: fechaObjetivo,
+            tasaBCV: this._tasaActualBCV,
+            cantidadTickets: transaccionesDia.length,
+            cantidadVentas,
+            cantidadCompras,
+            cantidadMixtas,
+            totalVentasUSD,
+            totalVentasBs: +(totalVentasUSD * this._tasaActualBCV).toFixed(2),
+            totalComprasUSD,
+            totalComprasBs: +(totalComprasUSD * this._tasaActualBCV).toFixed(2),
+            ivaRecaudadoUSD,
+            balanceNetoUSD,
+            balanceNetoBs: +(balanceNetoUSD * this._tasaActualBCV).toFixed(2),
+            transacciones: transaccionesDia,
+        };
+    }
+    crearObjetoRespaldo() {
+        return {
+            version: "4.0",
+            fechaRespaldo: this.obtenerFechaLocalHoy(),
+            tasaActualBCV: this._tasaActualBCV,
+            productos: this._listaProductos.map((p) => p.toJSON()),
+            historialTransacciones: this._historialTransacciones.map((t) => t.toJSON()),
+        };
+    }
+    restaurarDesdeRespaldoJSON(contenidoJSON) {
+        try {
+            const datos = JSON.parse(contenidoJSON);
+            if (!datos ||
+                !Array.isArray(datos.productos) ||
+                !Array.isArray(datos.historialTransacciones)) {
+                return {
+                    ok: false,
+                    mensaje: "El archivo no corresponde a un respaldo válido de Mi Negocio.",
+                };
+            }
+            this._listaProductos = this.reconstruirProductos(datos.productos);
+            const { historial } = this.reconstruirHistorial(datos.historialTransacciones);
+            this._historialTransacciones = historial;
+            this._carritoActual = [];
+            if (datos.tasaActualBCV && +datos.tasaActualBCV > 0) {
+                this.tasaActualBCV = +datos.tasaActualBCV;
+            }
+            this.guardarProductosEnStorage();
+            this.guardarHistorialEnStorage();
+            return {
+                ok: true,
+                mensaje: `Respaldo restaurado: ${this._listaProductos.length} artículos y ${this._historialTransacciones.length} transacciones.`,
+            };
+        }
+        catch {
+            return {
+                ok: false,
+                mensaje: "No se pudo leer el archivo JSON. Verifica que no esté dañado.",
+            };
+        }
     }
     calcValorTotalInventario() {
         let total = 0;
@@ -54,7 +266,6 @@ export class mInventario {
         }
         return +total.toFixed(2);
     }
-    // Polimorfismo puro: cada subclase de mTransaccion sabe su impacto
     calcTotalVentasHistoricasUSD() {
         let total = 0;
         for (const tx of this._historialTransacciones) {
@@ -159,7 +370,6 @@ export class mInventario {
                 mensaje: "Agrega al menos un artículo a la lista antes de procesar el ticket.",
             };
         }
-        // 1. Validar stock acumulado de ventas
         const ventasPorCodigo = new Map();
         for (const item of this._carritoActual) {
             const producto = this.buscarProducto(item.codigo);
@@ -180,7 +390,6 @@ export class mInventario {
                 }
             }
         }
-        // 2. Calcular totales separados
         const resumen = this.calcResumenCarrito();
         let totalVentasUSD = 0;
         let totalComprasUSD = 0;
@@ -197,7 +406,7 @@ export class mInventario {
         const tiposUnicos = new Set(this._carritoActual.map((i) => i.tipoOperacion));
         const datosBase = {
             ticket: numeroTicket,
-            fecha: encabezado.fecha,
+            fecha: encabezado.fecha || this.obtenerFechaLocalHoy(),
             contraparte: encabezado.contraparte,
             usuario: encabezado.usuario,
             subtotalUSD: resumen.subtotalUSD,
@@ -205,7 +414,6 @@ export class mInventario {
             totalUSD: resumen.totalUSD,
             detalle,
         };
-        // 3. Instanciar la subclase correspondiente de mTransaccion
         let transaccion;
         if (tiposUnicos.size === 1 && tiposUnicos.has("venta")) {
             transaccion = new mVenta(datosBase);
@@ -220,7 +428,6 @@ export class mInventario {
                 totalComprasUSD: +totalComprasUSD.toFixed(2),
             });
         }
-        // 4. Despacho polimórfico sobre el inventario
         transaccion.aplicarAlInventario(this._carritoActual, (codigo) => this.buscarProducto(codigo));
         this._historialTransacciones.push(transaccion);
         this._carritoActual = [];
@@ -232,9 +439,19 @@ export class mInventario {
             ticket: numeroTicket,
         };
     }
+    // Numeración estrictamente secuencial: Ticket #1, Ticket #2, Ticket #3...
     generarNumeroTicket() {
-        const siguiente = this._historialTransacciones.length + 1;
-        return `TCK-${String(siguiente).padStart(4, "0")}`;
+        let maxNumero = 0;
+        for (const tx of this._historialTransacciones) {
+            const coincidencia = tx.ticket.match(/^Ticket #(\d+)$/i);
+            if (coincidencia) {
+                const num = parseInt(coincidencia[1], 10);
+                if (num > maxNumero)
+                    maxNumero = num;
+            }
+        }
+        const siguiente = Math.max(maxNumero, this._historialTransacciones.length) + 1;
+        return `Ticket #${siguiente}`;
     }
     guardarProductosEnStorage() {
         const planos = this._listaProductos.map((prod) => prod.toJSON());
@@ -244,68 +461,81 @@ export class mInventario {
         const planos = this._historialTransacciones.map((tx) => tx.toJSON());
         localStorage.setItem(KEY_HISTORIAL, JSON.stringify(planos));
     }
+    reconstruirProductos(planos) {
+        return planos.map((p) => {
+            const base = {
+                codigo: p.codigo ?? p._codigo ?? `PROD-${Date.now()}`,
+                nombre: p.nombre ?? p._nombre ?? "Sin nombre",
+                cantidad: +(p.cantidad ?? p._cantidad ?? 0),
+                precioUSD: +(p.precioUSD ?? p._precioUSD ?? 0),
+                esExentoIVA: Boolean(p.esExentoIVA ?? false),
+            };
+            if (p.tipo === "peso") {
+                return new mProductoPeso({
+                    ...base,
+                    pesoMinimoKg: p.pesoMinimoKg,
+                });
+            }
+            return new mProductoUnidad(base);
+        });
+    }
+    reconstruirHistorial(planos) {
+        const fueRenumerado = planos.some((tx) => !tx.ticket || !/^Ticket #\d+$/.test(tx.ticket));
+        const historial = planos.map((tx, indice) => {
+            const totalMovimiento = +(tx.totalMovimientoUSD ?? tx.total ?? 0);
+            const ivaUSD = +(tx.ivaUSD ?? 0);
+            const subtotalUSD = +(tx.subtotalUSD ?? totalMovimiento - ivaUSD);
+            const numeroTicket = fueRenumerado
+                ? `Ticket #${indice + 1}`
+                : tx.ticket ?? `Ticket #${indice + 1}`;
+            const base = {
+                ticket: numeroTicket,
+                fecha: tx.fecha ?? "",
+                contraparte: tx.contraparte ?? "Mostrador",
+                usuario: tx.usuario ?? "Leiro",
+                subtotalUSD,
+                ivaUSD,
+                totalUSD: totalMovimiento,
+                detalle: Array.isArray(tx.detalle) ? tx.detalle : [],
+            };
+            if (tx.tipo === "compra") {
+                return new mCompra(base);
+            }
+            if (tx.tipo === "mixta") {
+                return new mTransaccionMixta({
+                    ...base,
+                    totalVentasUSD: +(tx.totalVentasUSD ?? 0),
+                    totalComprasUSD: +(tx.totalComprasUSD ?? 0),
+                });
+            }
+            return new mVenta(base);
+        });
+        return { historial, fueRenumerado };
+    }
     cargarDeStorage() {
         const tasaGuardada = localStorage.getItem(KEY_TASA_BCV);
         if (tasaGuardada && +tasaGuardada > 0) {
             this._tasaActualBCV = +tasaGuardada;
         }
-        // Reconstrucción polimórfica de mProducto (retrocompatible)
         try {
             const datosProductos = localStorage.getItem(KEY_PRODUCTOS);
             if (datosProductos) {
                 const planos = JSON.parse(datosProductos);
-                this._listaProductos = planos.map((p) => {
-                    const base = {
-                        codigo: p.codigo ?? p._codigo ?? `PROD-${Date.now()}`,
-                        nombre: p.nombre ?? p._nombre ?? "Sin nombre",
-                        cantidad: +(p.cantidad ?? p._cantidad ?? 0),
-                        precioUSD: +(p.precioUSD ?? p._precioUSD ?? 0),
-                        esExentoIVA: Boolean(p.esExentoIVA ?? false),
-                    };
-                    if (p.tipo === "peso") {
-                        return new mProductoPeso({
-                            ...base,
-                            pesoMinimoKg: p.pesoMinimoKg,
-                        });
-                    }
-                    return new mProductoUnidad(base);
-                });
+                this._listaProductos = this.reconstruirProductos(planos);
             }
         }
         catch {
             this._listaProductos = [];
         }
-        // Reconstrucción polimórfica de mTransaccion (retrocompatible)
         try {
             const datosHistorial = localStorage.getItem(KEY_HISTORIAL);
             if (datosHistorial) {
                 const planos = JSON.parse(datosHistorial);
-                this._historialTransacciones = planos.map((tx) => {
-                    const totalMovimiento = +(tx.totalMovimientoUSD ?? tx.total ?? 0);
-                    const ivaUSD = +(tx.ivaUSD ?? 0);
-                    const subtotalUSD = +(tx.subtotalUSD ?? totalMovimiento - ivaUSD);
-                    const base = {
-                        ticket: tx.ticket ?? "TCK-0000",
-                        fecha: tx.fecha ?? "",
-                        contraparte: tx.contraparte ?? "Mostrador",
-                        usuario: tx.usuario ?? "Leiro",
-                        subtotalUSD,
-                        ivaUSD,
-                        totalUSD: totalMovimiento,
-                        detalle: Array.isArray(tx.detalle) ? tx.detalle : [],
-                    };
-                    if (tx.tipo === "compra") {
-                        return new mCompra(base);
-                    }
-                    if (tx.tipo === "mixta") {
-                        return new mTransaccionMixta({
-                            ...base,
-                            totalVentasUSD: +(tx.totalVentasUSD ?? 0),
-                            totalComprasUSD: +(tx.totalComprasUSD ?? 0),
-                        });
-                    }
-                    return new mVenta(base);
-                });
+                const { historial, fueRenumerado } = this.reconstruirHistorial(planos);
+                this._historialTransacciones = historial;
+                if (fueRenumerado && historial.length > 0) {
+                    this.guardarHistorialEnStorage();
+                }
             }
         }
         catch {

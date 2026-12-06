@@ -1,6 +1,9 @@
+import { mExportadorCierreCSV } from "../models/mExportadorCierreCSV.js";
+import { mExportadorRespaldoJSON } from "../models/mExportadorRespaldoJSON.js";
 export class cInventario {
     modelo;
     vista;
+    alSolicitarEdicion = null;
     constructor(modelo, vista) {
         this.modelo = modelo;
         this.vista = vista;
@@ -8,6 +11,28 @@ export class cInventario {
         this.vista.onEliminarDelCarrito((indice) => this.eliminarDelCarrito(indice));
         this.vista.onProcesarTicket(() => this.procesarTicket());
         this.vista.onCancelarTicket(() => this.cancelarTicket());
+        this.vista.onEditarProducto((codigo) => {
+            if (this.alSolicitarEdicion)
+                this.alSolicitarEdicion(codigo);
+        });
+        this.vista.onSolicitarEliminarProducto((codigo) => this.solicitarEliminacion(codigo));
+        this.vista.onCambiarFiltrosInventario(() => this.refrescarTablaInventario());
+        this.vista.onCambiarFiltrosHistorial(() => this.refrescarTablaHistorial());
+        // Fase 4: Cierre diario y respaldo polimórficos
+        this.vista.onAbrirCierreDiario((fecha) => {
+            const cierre = this.modelo.generarCierreDiario(fecha);
+            this.vista.abrirCierreDiario(cierre);
+        });
+        this.vista.onCambiarFechaCierre((fecha) => {
+            const cierre = this.modelo.generarCierreDiario(fecha);
+            this.vista.renderizarCierreDiario(cierre);
+        });
+        this.vista.onExportarCierreCSV((fecha) => this.exportarCierreCSV(fecha));
+        this.vista.onExportarRespaldoJSON(() => this.exportarRespaldoJSON());
+        this.vista.onImportarRespaldoJSON((contenido) => this.solicitarRestauracionRespaldo(contenido));
+    }
+    registrarEditorProducto(callback) {
+        this.alSolicitarEdicion = callback;
     }
     iniciar() {
         this.refrescarVistas();
@@ -16,12 +41,55 @@ export class cInventario {
     notificar(mensaje) {
         this.vista.mostrarNotificacion(mensaje);
     }
+    refrescarTablaInventario() {
+        const filtros = this.vista.obtenerFiltrosInventario();
+        const filtrados = this.modelo.filtrarProductos(filtros);
+        this.vista.renderizarTabla(filtrados, this.modelo.listaProductos.length, this.modelo.tasaActualBCV, this.modelo.calcValorTotalInventario());
+    }
+    refrescarTablaHistorial() {
+        const filtros = this.vista.obtenerFiltrosHistorial();
+        const filtrados = this.modelo.filtrarHistorial(filtros);
+        this.vista.renderizarHistorial(filtrados, this.modelo.historialTransacciones.length);
+    }
     refrescarVistas() {
-        this.vista.renderizarTabla(this.modelo.listaProductos, this.modelo.tasaActualBCV, this.modelo.calcValorTotalInventario());
+        this.refrescarTablaInventario();
         this.vista.renderizarSelectProductos(this.modelo.listaProductos);
         this.vista.renderizarCarrito(this.modelo.carritoActual, this.modelo.calcResumenCarrito(), this.modelo.tasaActualBCV);
-        this.vista.renderizarHistorial(this.modelo.historialTransacciones);
+        this.refrescarTablaHistorial();
         this.vista.renderizarDashboard(this.modelo.calcTotalVentasHistoricasUSD(), this.modelo.calcTotalComprasHistoricasUSD(), this.modelo.calcTotalArticulos(), this.modelo.tasaActualBCV, this.modelo.obtenerAlertasStock());
+    }
+    // Polimorfismo puro: recibe cualquier subclase de mExportador
+    ejecutarExportacion(exportador, mensajeExito) {
+        const archivo = exportador.generarArchivo();
+        this.vista.descargarArchivo(archivo);
+        this.vista.mostrarNotificacion(mensajeExito);
+    }
+    exportarCierreCSV(fecha) {
+        const cierre = this.modelo.generarCierreDiario(fecha);
+        const exportador = new mExportadorCierreCSV({ cierre });
+        this.ejecutarExportacion(exportador, `Cierre diario del ${cierre.fecha} exportado a CSV.`);
+    }
+    exportarRespaldoJSON() {
+        const respaldo = this.modelo.crearObjetoRespaldo();
+        const exportador = new mExportadorRespaldoJSON({ respaldo });
+        this.ejecutarExportacion(exportador, `Respaldo completo generado (${respaldo.productos.length} artículos y ${respaldo.historialTransacciones.length} transacciones).`);
+    }
+    solicitarRestauracionRespaldo(contenidoJSON) {
+        this.vista.abrirConfirmacion("Restaurar respaldo", "Esta acción reemplazará el inventario y el historial actuales por los datos del archivo JSON seleccionado. ¿Deseas continuar?", () => {
+            const resultado = this.modelo.restaurarDesdeRespaldoJSON(contenidoJSON);
+            this.refrescarVistas();
+            this.vista.mostrarNotificacion(resultado.mensaje);
+        }, "Restaurar respaldo");
+    }
+    solicitarEliminacion(codigo) {
+        const producto = this.modelo.buscarProducto(codigo);
+        if (!producto)
+            return;
+        this.vista.abrirConfirmacion("Eliminar artículo", `¿Seguro que deseas eliminar "${producto.nombre}" del catálogo? Las transacciones históricas existentes se conservarán.`, () => {
+            const resultado = this.modelo.eliminarProducto(codigo);
+            this.refrescarVistas();
+            this.vista.mostrarNotificacion(resultado.mensaje);
+        }, "Eliminar");
     }
     agregarAlTicket(datos) {
         this.vista.limpiarErrorTicket();

@@ -22,7 +22,8 @@
         <ul class="lista-menu">
           <li class="item-menu">
             <a href="#" id="btn-menu-panel" class="enlace-menu">
-              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
                 <rect x="3" y="3" width="7" height="7"></rect>
                 <rect x="14" y="3" width="7" height="7"></rect>
                 <rect x="3" y="14" width="7" height="7"></rect>
@@ -33,8 +34,11 @@
           </li>
           <li class="item-menu">
             <a href="#" id="btn-menu-inventario" class="enlace-menu activo" aria-current="page">
-              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
+                <path
+                  d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+                </path>
                 <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
                 <line x1="12" y1="22.08" x2="12" y2="12"></line>
               </svg>
@@ -43,7 +47,8 @@
           </li>
           <li class="item-menu">
             <a href="#" id="btn-menu-historial" class="enlace-menu">
-              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
                 <line x1="16" y1="13" x2="8" y2="13"></line>
@@ -87,17 +92,21 @@
             <h2>Resumen del Negocio</h2>
             <p class="subtitulo-seccion">Métricas consolidadas en tiempo real</p>
           </div>
+          <div class="grupo-botones">
+            <button type="button" id="btn-exportar-respaldo" class="btn btn-secundario">Respaldar JSON</button>
+            <button type="button" id="btn-importar-respaldo" class="btn btn-secundario">Restaurar JSON</button>
+            <input type="file" id="input-importar-respaldo" accept=".json,application/json" hidden>
+            <button type="button" id="btn-abrir-cierre-panel" class="btn btn-primario">Cierre Diario</button>
+          </div>
         </div>
 
         <div class="dashboard-grid">
-          <!-- KPI DOMINANTE (40px = 2.5x del cuerpo de 16px) -->
           <article class="card-dashboard card-dashboard--principal">
             <h3 class="card-etiqueta">Total Ventas (USD)</h3>
             <p id="dash-ventas" class="kpi-dominante">$0.00</p>
             <span id="dash-ventas-bs" class="kpi-detalle">Equivalente: Bs 0.00</span>
           </article>
 
-          <!-- MÉTRICAS SECUNDARIAS -->
           <article class="card-dashboard">
             <h3 class="card-etiqueta">Total Compras (USD)</h3>
             <p id="dash-compras" class="kpi-secundario">$0.00</p>
@@ -110,7 +119,6 @@
             <span class="kpi-detalle">Unidades y kilogramos en almacén</span>
           </article>
 
-          <!-- ALERTAS DE STOCK -->
           <article class="card-dashboard card-dashboard--alertas">
             <h3 class="card-etiqueta">Alertas de Stock Bajo</h3>
             <ul id="dash-alertas" class="lista-alertas"></ul>
@@ -131,6 +139,73 @@
             </button>
           </div>
 
+          <!-- BUSCADOR EXPANSIBLE Y FILTROS DE INVENTARIO -->
+          <div class="barra-filtros">
+            <div class="campo-formulario campo-formulario--busqueda">
+              <span class="etiqueta-campo" aria-hidden="true">Buscar</span>
+              <label class="search" for="filtro-inv-buscar" title="Buscar artículo">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="search" id="filtro-inv-buscar" class="search-input" placeholder="Nombre o código..."
+                  aria-label="Buscar artículo por nombre o código">
+              </label>
+            </div>
+
+            <div class="campo-formulario">
+              <label for="filtro-inv-tipo">Tipo de venta</label>
+              <div class="select-wrap">
+                <select id="filtro-inv-tipo" class="select-control">
+                  <option value="todos">Todos</option>
+                  <option value="unidad">Por Unidad</option>
+                  <option value="peso">Por Peso (kg)</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
+            </div>
+
+            <div class="campo-formulario">
+              <label for="filtro-inv-fiscal">Régimen fiscal</label>
+              <div class="select-wrap">
+                <select id="filtro-inv-fiscal" class="select-control">
+                  <option value="todos">Todos</option>
+                  <option value="exento">Exento</option>
+                  <option value="gravado">IVA 16%</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
+            </div>
+
+            <div class="campo-formulario">
+              <label for="filtro-inv-stock">Estado de stock</label>
+              <div class="select-wrap">
+                <select id="filtro-inv-stock" class="select-control">
+                  <option value="todos">Todos</option>
+                  <option value="bajo">Stock bajo</option>
+                  <option value="agotado">Agotados</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
+            </div>
+
+            <div class="campo-formulario campo-formulario--accion alinear-abajo">
+              <button type="button" id="btn-limpiar-filtros-inv" class="btn btn-secundario">Limpiar</button>
+            </div>
+          </div>
+
+          <p id="lbl-inv-resultados" class="meta-resultados"></p>
+
           <div class="contenedor-tabla">
             <table class="tabla-articulos">
               <thead>
@@ -141,6 +216,7 @@
                   <th class="celda-numero">Precio Unit. (USD)</th>
                   <th class="celda-numero">Precio Unit. (Bs)</th>
                   <th class="celda-numero">Valor Stock (USD)</th>
+                  <th class="celda-numero">Acciones</th>
                 </tr>
               </thead>
               <tbody id="cuerpo-tabla-inventario"></tbody>
@@ -170,10 +246,55 @@
               <h2>Historial de Movimientos</h2>
               <p class="subtitulo-seccion">Registro de ventas, compras y operaciones mixtas</p>
             </div>
-            <button type="button" id="btn-abrir-ticket" class="btn btn-primario">
-              Nueva Transacción
-            </button>
+            <div class="grupo-botones">
+              <button type="button" id="btn-abrir-cierre-historial" class="btn btn-secundario">Cierre Diario</button>
+              <button type="button" id="btn-abrir-ticket" class="btn btn-primario">Nueva Transacción</button>
+            </div>
           </div>
+
+          <!-- BUSCADOR EXPANSIBLE Y FILTROS DE HISTORIAL -->
+          <div class="barra-filtros barra-filtros--historial">
+            <div class="campo-formulario campo-formulario--busqueda">
+              <span class="etiqueta-campo" aria-hidden="true">Buscar</span>
+              <label class="search" for="filtro-hist-buscar" title="Buscar movimiento">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="search" id="filtro-hist-buscar" class="search-input"
+                  placeholder="Ticket, cliente o artículo..."
+                  aria-label="Buscar movimiento por ticket, cliente o artículo">
+              </label>
+            </div>
+
+            <div class="campo-formulario">
+              <label for="filtro-hist-tipo">Tipo de operación</label>
+              <div class="select-wrap">
+                <select id="filtro-hist-tipo" class="select-control">
+                  <option value="todos">Todas</option>
+                  <option value="venta">Venta</option>
+                  <option value="compra">Compra</option>
+                  <option value="mixta">Mixta</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
+            </div>
+
+            <div class="campo-formulario">
+              <label for="filtro-hist-fecha">Fecha específica</label>
+              <input type="date" id="filtro-hist-fecha">
+            </div>
+
+            <div class="campo-formulario campo-formulario--accion alinear-abajo">
+              <button type="button" id="btn-limpiar-filtros-hist" class="btn btn-secundario">Limpiar</button>
+            </div>
+          </div>
+
+          <p id="lbl-hist-resultados" class="meta-resultados"></p>
 
           <div class="contenedor-tabla">
             <table class="tabla-articulos">
@@ -209,21 +330,32 @@
 
           <div id="error-ticket" class="mensaje-error-inline" role="alert" hidden></div>
 
-          <!-- AGREGAR PRODUCTO AL TICKET -->
           <div class="info-transaccion">
             <div class="campo-formulario">
               <label for="select-tipo-transaccion">Tipo de operación</label>
-              <select id="select-tipo-transaccion">
-                <option value="venta">Venta (Salida de stock)</option>
-                <option value="compra">Compra (Entrada de stock)</option>
-              </select>
+              <div class="select-wrap">
+                <select id="select-tipo-transaccion" class="select-control">
+                  <option value="venta">Venta (Salida de stock)</option>
+                  <option value="compra">Compra (Entrada de stock)</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
             </div>
 
             <div class="campo-formulario">
               <label for="select-producto-ticket">Seleccionar artículo</label>
-              <select id="select-producto-ticket">
-                <option value="">-- Seleccione un producto --</option>
-              </select>
+              <div class="select-wrap">
+                <select id="select-producto-ticket" class="select-control">
+                  <option value="">-- Seleccione un producto --</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
             </div>
 
             <div class="campo-formulario">
@@ -238,7 +370,6 @@
             </div>
           </div>
 
-          <!-- METADATOS DE LA TRANSACCIÓN -->
           <div class="info-transaccion">
             <div class="campo-formulario">
               <label for="input-cliente">Cliente / Proveedor</label>
@@ -256,7 +387,6 @@
             </div>
           </div>
 
-          <!-- TABLA DEL TICKET -->
           <div class="contenedor-tabla">
             <table class="tabla-articulos">
               <thead>
@@ -274,7 +404,6 @@
             </table>
           </div>
 
-          <!-- TOTALES DEL TICKET -->
           <div class="resumen-totales">
             <div class="caja-totales">
               <div class="fila-total">
@@ -301,8 +430,9 @@
     </main>
   </div>
 
-  <!-- MODAL NUEVO PRODUCTO -->
-  <div id="modal-producto" class="modal-fondo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-producto" hidden>
+  <!-- MODAL NUEVO / EDITAR PRODUCTO -->
+  <div id="modal-producto" class="modal-fondo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-producto"
+    hidden>
     <div class="modal-contenido">
       <div class="cabecera-ticket">
         <h2 id="titulo-modal-producto">Agregar Nuevo Producto</h2>
@@ -318,10 +448,16 @@
 
         <div class="campo-formulario">
           <label for="input-tipo-producto">Tipo de venta</label>
-          <select id="input-tipo-producto">
-            <option value="unidad">Por Unidad (empaquetado / enteros)</option>
-            <option value="peso">Por Peso (kg / a granel)</option>
-          </select>
+          <div class="select-wrap">
+            <select id="input-tipo-producto" class="select-control">
+              <option value="unidad">Por Unidad (empaquetado / enteros)</option>
+              <option value="peso">Por Peso (kg / a granel)</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
         </div>
 
         <div id="grupo-peso-minimo" class="campo-formulario" hidden>
@@ -348,6 +484,85 @@
       <div class="grupo-botones modal-acciones">
         <button type="button" id="btn-cerrar-modal" class="btn btn-secundario">Cancelar</button>
         <button type="button" id="btn-guardar-producto" class="btn btn-primario">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMACIÓN (ELIMINAR / RESTAURAR) -->
+  <div id="modal-confirmar" class="modal-fondo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-confirmar"
+    hidden>
+    <div class="modal-contenido">
+      <div class="cabecera-ticket">
+        <h2 id="titulo-modal-confirmar">Confirmar acción</h2>
+      </div>
+      <p id="texto-modal-confirmar" class="modal-confirmar-texto"></p>
+      <div class="grupo-botones modal-acciones">
+        <button type="button" id="btn-cancelar-confirmar" class="btn btn-secundario">Cancelar</button>
+        <button type="button" id="btn-aceptar-confirmar" class="btn btn-neutro-solido">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CIERRE DIARIO -->
+  <div id="modal-cierre-diario" class="modal-fondo" role="dialog" aria-modal="true"
+    aria-labelledby="titulo-modal-cierre" hidden>
+    <div class="modal-contenido modal-contenido--ancho">
+      <div class="cabecera-ticket">
+        <div>
+          <h2 id="titulo-modal-cierre">Cierre Diario de Caja</h2>
+          <p id="cierre-tasa-bcv" class="subtitulo-seccion">Tasa BCV aplicada: Bs 0.00</p>
+        </div>
+      </div>
+
+      <div class="cierre-barra-fecha">
+        <div class="campo-formulario">
+          <label for="input-fecha-cierre">Fecha del cierre</label>
+          <input type="date" id="input-fecha-cierre">
+        </div>
+        <span id="cierre-tickets" class="badge-neutro">0 tickets procesados</span>
+      </div>
+
+      <div class="cierre-grid">
+        <div class="cierre-metrica cierre-metrica--principal">
+          <span class="card-etiqueta">Total Ventas del Día (USD)</span>
+          <strong id="cierre-ventas-usd" class="kpi-dominante">$0.00</strong>
+          <span id="cierre-ventas-bs" class="kpi-detalle">Equivalente: Bs 0.00</span>
+        </div>
+
+        <div class="cierre-metrica">
+          <span class="card-etiqueta">IVA Recaudado (16%)</span>
+          <strong id="cierre-iva-usd" class="kpi-secundario">$0.00</strong>
+        </div>
+
+        <div class="cierre-metrica">
+          <span class="card-etiqueta">Compras / Reposición</span>
+          <strong id="cierre-compras-usd" class="kpi-secundario">$0.00</strong>
+        </div>
+
+        <div class="cierre-metrica cierre-metrica--principal">
+          <span class="card-etiqueta">Balance Neto del Día (Ventas - Compras)</span>
+          <strong id="cierre-balance-usd" class="kpi-secundario">$0.00</strong>
+          <span id="cierre-balance-bs" class="kpi-detalle">Equivalente: Bs 0.00</span>
+        </div>
+      </div>
+
+      <div class="contenedor-tabla cierre-lista-contenedor">
+        <table class="tabla-articulos">
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Operación</th>
+              <th>Contraparte</th>
+              <th class="celda-numero">Total (USD)</th>
+            </tr>
+          </thead>
+          <tbody id="cuerpo-tabla-cierre"></tbody>
+        </table>
+      </div>
+
+      <div class="grupo-botones modal-acciones">
+        <button type="button" id="btn-cerrar-cierre" class="btn btn-secundario">Cerrar</button>
+        <button type="button" id="btn-exportar-cierre-csv" class="btn btn-primario">Exportar CSV (Excel)</button>
       </div>
     </div>
   </div>

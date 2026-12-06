@@ -190,9 +190,12 @@ body {
 }
 
 @keyframes pulso-carga {
-  0%, 100% {
+
+  0%,
+  100% {
     opacity: 0.25;
   }
+
   50% {
     opacity: 1;
   }
@@ -381,7 +384,6 @@ body {
   cursor: not-allowed;
 }
 
-/* Unico uso del color de acento: accion principal (CTA) */
 .btn-primario {
   background-color: var(--accent);
   color: var(--gray-100);
@@ -391,7 +393,6 @@ body {
   filter: brightness(0.9);
 }
 
-/* Botones secundarios y cancelar: estrictamente neutros */
 .btn-secundario {
   background-color: var(--gray-100);
   color: var(--gray-500);
@@ -401,6 +402,15 @@ body {
 .btn-secundario:hover:not(:disabled) {
   background-color: var(--gray-200);
   border-color: var(--gray-400);
+}
+
+.btn-neutro-solido {
+  background-color: var(--gray-500);
+  color: var(--gray-100);
+}
+
+.btn-neutro-solido:hover:not(:disabled) {
+  background-color: var(--gray-400);
 }
 
 .btn-texto {
@@ -435,7 +445,8 @@ body {
   gap: var(--space-1);
 }
 
-.campo-formulario label {
+.campo-formulario label,
+.etiqueta-campo {
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--gray-400);
@@ -445,7 +456,8 @@ body {
 .campo-formulario input[type="number"],
 .campo-formulario input[type="date"],
 .campo-formulario select {
-  padding: var(--space-2) var(--space-3);
+  height: 40px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--gray-300);
   border-radius: var(--radius-sm);
   background-color: var(--gray-100);
@@ -493,6 +505,203 @@ body {
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--gray-500);
+}
+
+/* BARRA DE FILTROS, BUSCADOR EXPANSIBLE Y SELECTS ANIMADOS */
+.barra-filtros,
+.barra-filtros--historial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  background-color: var(--gray-200);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.barra-filtros .campo-formulario {
+  flex: 1 1 160px;
+}
+
+.barra-filtros .campo-formulario--busqueda,
+.barra-filtros .campo-formulario--accion {
+  flex: 0 0 auto;
+}
+
+.barra-filtros .btn {
+  height: 40px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.search {
+  display: inline-flex;
+  align-items: center;
+  width: 56px;
+  height: 40px;
+  padding: 0 var(--space-3);
+  gap: var(--space-2);
+  background-color: var(--gray-100);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.search:hover {
+  border-color: var(--gray-400);
+  box-shadow: 0 4px 8px rgba(24, 28, 34, 0.06);
+}
+
+.search:hover,
+.search:focus-within,
+.search:has(.search-input:not(:placeholder-shown)) {
+  width: 240px;
+}
+
+.search:focus-within {
+  border-color: var(--gray-500);
+  box-shadow: 0 4px 8px rgba(24, 28, 34, 0.08);
+}
+
+.search-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--gray-400);
+  flex-shrink: 0;
+  transition: color 0.2s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.search:hover .search-icon,
+.search:focus-within .search-icon {
+  color: var(--gray-500);
+  transform: scale(1.08);
+}
+
+.search-input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--gray-500);
+  font-size: var(--text-body);
+  line-height: var(--space-4);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.search:hover .search-input,
+.search:focus-within .search-input,
+.search:has(.search-input:not(:placeholder-shown)) .search-input {
+  opacity: 1;
+}
+
+.search-input::placeholder {
+  color: var(--gray-400);
+}
+
+.search-input:focus-visible {
+  outline: none;
+}
+
+.select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.select-wrap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: var(--gray-500);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.select-wrap:focus-within::after {
+  transform: scaleX(1);
+}
+
+.select-wrap:hover {
+  transform: translateY(-1px);
+}
+
+.select-wrap:active {
+  transform: translateY(0);
+}
+
+.campo-formulario .select-control {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 40px;
+  padding: 0 var(--space-5) 0 var(--space-3);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-sm);
+  background-color: var(--gray-100);
+  color: var(--gray-500);
+  font-size: var(--text-body);
+  line-height: var(--space-4);
+  width: 100%;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.campo-formulario .select-control:hover {
+  border-color: var(--gray-400);
+  box-shadow: 0 4px 8px rgba(24, 28, 34, 0.06);
+}
+
+.campo-formulario .select-control:focus {
+  border-color: var(--gray-500);
+  box-shadow: 0 4px 8px rgba(24, 28, 34, 0.08);
+}
+
+.barra-filtros .select-wrap:has(.select-control option:checked:not([value="todos"])) .select-control {
+  border-color: var(--gray-500);
+  font-weight: 600;
+}
+
+.select-chevron {
+  position: absolute;
+  right: var(--space-3);
+  width: 16px;
+  height: 16px;
+  color: var(--gray-400);
+  pointer-events: none;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
+}
+
+.select-wrap:hover .select-chevron {
+  color: var(--gray-500);
+}
+
+.select-wrap:focus-within .select-chevron {
+  color: var(--gray-500);
+  transform: rotate(180deg);
+}
+
+.meta-resultados {
+  font-size: var(--text-xs);
+  color: var(--gray-400);
+  margin-bottom: var(--space-2);
+  font-variant-numeric: tabular-nums;
 }
 
 /* TABLAS EMPRESARIALES */
@@ -548,6 +757,13 @@ body {
   text-align: center;
   padding: var(--space-5);
   color: var(--gray-400);
+}
+
+.acciones-fila {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .badge-neutro {
@@ -621,7 +837,7 @@ body {
   line-height: var(--space-5);
 }
 
-/* MODAL */
+/* MODALES */
 .modal-fondo {
   position: fixed;
   inset: 0;
@@ -644,6 +860,10 @@ body {
   overflow-y: auto;
 }
 
+.modal-contenido--ancho {
+  max-width: 640px;
+}
+
 .modal-formulario {
   display: flex;
   flex-direction: column;
@@ -651,10 +871,61 @@ body {
   margin-bottom: var(--space-4);
 }
 
+.modal-confirmar-texto {
+  font-size: var(--text-body);
+  line-height: var(--space-4);
+  color: var(--gray-400);
+  margin-bottom: var(--space-4);
+}
+
 .modal-acciones {
   justify-content: flex-end;
   padding-top: var(--space-3);
   border-top: 1px solid var(--gray-300);
+}
+
+/* MODAL CIERRE DIARIO */
+.cierre-barra-fecha {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.cierre-barra-fecha .campo-formulario {
+  min-width: 192px;
+}
+
+.cierre-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.cierre-metrica {
+  background-color: var(--gray-200);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.cierre-metrica--principal {
+  grid-column: span 2;
+  background-color: var(--gray-100);
+  border-top: 4px solid var(--gray-500);
+  padding: var(--space-4);
+}
+
+.cierre-lista-contenedor {
+  max-height: 224px;
+  overflow-y: auto;
+  margin-bottom: var(--space-4);
 }
 
 /* RESPONSIVO (TABLET Y MOVIL HASTA 360px) */
@@ -740,5 +1011,29 @@ body {
   .tabla-articulos th,
   .tabla-articulos td {
     padding: var(--space-2);
+  }
+
+  .barra-filtros .campo-formulario,
+  .barra-filtros .campo-formulario--busqueda,
+  .barra-filtros .campo-formulario--accion {
+    flex: 1 1 100%;
+  }
+
+  .search:hover,
+  .search:focus-within,
+  .search:has(.search-input:not(:placeholder-shown)) {
+    width: 100%;
+  }
+
+  .barra-filtros .btn {
+    width: 100%;
+  }
+
+  .cierre-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cierre-metrica--principal {
+    grid-column: span 1;
   }
 }

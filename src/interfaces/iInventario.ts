@@ -1,7 +1,10 @@
 import { mProducto } from "../models/mProducto.js";
 import { mTransaccion } from "../models/mTransaccion.js";
+import { iArchivoExportado, iCierreDiario } from "./iExportacion.js";
+import { iFiltrosInventario } from "./iProducto.js";
 import {
   iDatosEncabezadoTicket,
+  iFiltrosHistorial,
   iItemCarrito,
   iResumenCarrito,
   TipoOperacion,
@@ -20,9 +23,12 @@ export interface iInventario {
   mostrarPantalla(pantalla: PantallaApp): void;
   actualizarTasaBCV(texto: string, estado: EstadoTasaBCV): void;
   obtenerEncabezadoTicket(): iDatosEncabezadoTicket;
+  obtenerFiltrosInventario(): iFiltrosInventario;
+  obtenerFiltrosHistorial(): iFiltrosHistorial;
 
   renderizarTabla(
-    productos: mProducto[],
+    productosVisibles: mProducto[],
+    totalCatalogo: number,
     tasaBCV: number,
     valorTotalUSD: number
   ): void;
@@ -32,7 +38,10 @@ export interface iInventario {
     resumen: iResumenCarrito,
     tasaBCV: number
   ): void;
-  renderizarHistorial(historial: mTransaccion[]): void;
+  renderizarHistorial(
+    historialVisible: mTransaccion[],
+    totalHistorial: number
+  ): void;
   renderizarDashboard(
     totalVentasUSD: number,
     totalComprasUSD: number,
@@ -46,9 +55,30 @@ export interface iInventario {
   mostrarErrorTicket(mensaje: string): void;
   limpiarErrorTicket(): void;
   mostrarNotificacion(mensaje: string): void;
+  abrirConfirmacion(
+    titulo: string,
+    mensaje: string,
+    alConfirmar: () => void,
+    textoBotonAceptar?: string
+  ): void;
+  cerrarConfirmacion(): void;
+
+  abrirCierreDiario(cierre: iCierreDiario): void;
+  renderizarCierreDiario(cierre: iCierreDiario): void;
+  cerrarCierreDiario(): void;
+  descargarArchivo(archivo: iArchivoExportado): void;
 
   onAgregarAlTicket(callback: (datos: iDatosAgregarTicket) => void): void;
   onEliminarDelCarrito(callback: (indice: number) => void): void;
   onProcesarTicket(callback: () => void): void;
   onCancelarTicket(callback: () => void): void;
+  onEditarProducto(callback: (codigo: string) => void): void;
+  onSolicitarEliminarProducto(callback: (codigo: string) => void): void;
+  onCambiarFiltrosInventario(callback: () => void): void;
+  onCambiarFiltrosHistorial(callback: () => void): void;
+  onAbrirCierreDiario(callback: (fecha: string) => void): void;
+  onCambiarFechaCierre(callback: (fecha: string) => void): void;
+  onExportarCierreCSV(callback: (fecha: string) => void): void;
+  onExportarRespaldoJSON(callback: () => void): void;
+  onImportarRespaldoJSON(callback: (contenido: string) => void): void;
 }

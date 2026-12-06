@@ -1,11 +1,23 @@
 import {
+  iArchivoExportado,
+  iCierreDiario,
+} from "../interfaces/iExportacion.js";
+import {
   EstadoTasaBCV,
   iDatosAgregarTicket,
   iInventario,
   PantallaApp,
 } from "../interfaces/iInventario.js";
 import {
+  FiltroFiscal,
+  FiltroStock,
+  FiltroTipoProducto,
+  iFiltrosInventario,
+} from "../interfaces/iProducto.js";
+import {
+  FiltroTipoTransaccion,
   iDatosEncabezadoTicket,
+  iFiltrosHistorial,
   iItemCarrito,
   iResumenCarrito,
   TipoOperacion,
@@ -38,9 +50,87 @@ export class vInventario implements iInventario {
   private errorTicket = document.getElementById("error-ticket");
   private temporizadorAviso: number | null = null;
 
+  // Filtros Inventario
+  private filtroInvBuscar = document.getElementById(
+    "filtro-inv-buscar"
+  ) as HTMLInputElement | null;
+  private filtroInvTipo = document.getElementById(
+    "filtro-inv-tipo"
+  ) as HTMLSelectElement | null;
+  private filtroInvFiscal = document.getElementById(
+    "filtro-inv-fiscal"
+  ) as HTMLSelectElement | null;
+  private filtroInvStock = document.getElementById(
+    "filtro-inv-stock"
+  ) as HTMLSelectElement | null;
+  private btnLimpiarFiltrosInv = document.getElementById(
+    "btn-limpiar-filtros-inv"
+  );
+
+  // Filtros Historial
+  private filtroHistBuscar = document.getElementById(
+    "filtro-hist-buscar"
+  ) as HTMLInputElement | null;
+  private filtroHistTipo = document.getElementById(
+    "filtro-hist-tipo"
+  ) as HTMLSelectElement | null;
+  private filtroHistFecha = document.getElementById(
+    "filtro-hist-fecha"
+  ) as HTMLInputElement | null;
+  private btnLimpiarFiltrosHist = document.getElementById(
+    "btn-limpiar-filtros-hist"
+  );
+
+  // Modal de confirmación
+  private modalConfirmar = document.getElementById("modal-confirmar");
+  private tituloConfirmar = document.getElementById("titulo-modal-confirmar");
+  private textoConfirmar = document.getElementById("texto-modal-confirmar");
+  private btnCancelarConfirmar = document.getElementById(
+    "btn-cancelar-confirmar"
+  );
+  private btnAceptarConfirmar = document.getElementById(
+    "btn-aceptar-confirmar"
+  );
+  private callbackConfirmacion: (() => void) | null = null;
+
+  // Modal Cierre Diario y Respaldo (Fase 4)
+  private modalCierre = document.getElementById("modal-cierre-diario");
+  private inputFechaCierre = document.getElementById(
+    "input-fecha-cierre"
+  ) as HTMLInputElement | null;
+  private btnAbrirCierrePanel = document.getElementById(
+    "btn-abrir-cierre-panel"
+  );
+  private btnAbrirCierreHistorial = document.getElementById(
+    "btn-abrir-cierre-historial"
+  );
+  private btnCerrarCierre = document.getElementById("btn-cerrar-cierre");
+  private btnExportarCierreCSV = document.getElementById(
+    "btn-exportar-cierre-csv"
+  );
+  private btnExportarRespaldo = document.getElementById(
+    "btn-exportar-respaldo"
+  );
+  private btnImportarRespaldo = document.getElementById(
+    "btn-importar-respaldo"
+  );
+  private inputImportarRespaldo = document.getElementById(
+    "input-importar-respaldo"
+  ) as HTMLInputElement | null;
+
   constructor() {
     this.registrarNavegacion();
     this.registrarComportamientoFormularioTicket();
+    this.registrarModalConfirmacion();
+    this.registrarModalCierre();
+  }
+
+  private obtenerFechaLocalHoy(): string {
+    const hoy = new Date();
+    const anio = hoy.getFullYear();
+    const mes = String(hoy.getMonth() + 1).padStart(2, "0");
+    const dia = String(hoy.getDate()).padStart(2, "0");
+    return `${anio}-${mes}-${dia}`;
   }
 
   private registrarNavegacion(): void {
@@ -63,6 +153,56 @@ export class vInventario implements iInventario {
     );
     this.btnCerrarNotificacion?.addEventListener("click", () => {
       if (this.notificacion) this.notificacion.hidden = true;
+    });
+  }
+
+  private registrarModalConfirmacion(): void {
+    this.btnCancelarConfirmar?.addEventListener("click", () =>
+      this.cerrarConfirmacion()
+    );
+
+    this.btnAceptarConfirmar?.addEventListener("click", () => {
+      const accion = this.callbackConfirmacion;
+      this.cerrarConfirmacion();
+      if (accion) accion();
+    });
+
+    this.modalConfirmar?.addEventListener("click", (e: MouseEvent) => {
+      if (e.target === this.modalConfirmar) {
+        this.cerrarConfirmacion();
+      }
+    });
+
+    document.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (
+        e.key === "Escape" &&
+        this.modalConfirmar &&
+        !this.modalConfirmar.hidden
+      ) {
+        this.cerrarConfirmacion();
+      }
+    });
+  }
+
+  private registrarModalCierre(): void {
+    this.btnCerrarCierre?.addEventListener("click", () =>
+      this.cerrarCierreDiario()
+    );
+
+    this.modalCierre?.addEventListener("click", (e: MouseEvent) => {
+      if (e.target === this.modalCierre) {
+        this.cerrarCierreDiario();
+      }
+    });
+
+    document.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (e.key === "Escape" && this.modalCierre && !this.modalCierre.hidden) {
+        this.cerrarCierreDiario();
+      }
+    });
+
+    this.btnImportarRespaldo?.addEventListener("click", () => {
+      this.inputImportarRespaldo?.click();
     });
   }
 
@@ -118,12 +258,7 @@ export class vInventario implements iInventario {
       "fecha-actual"
     ) as HTMLInputElement | null;
     if (!campoFecha) return;
-
-    const hoy = new Date();
-    const anio = hoy.getFullYear();
-    const mes = String(hoy.getMonth() + 1).padStart(2, "0");
-    const dia = String(hoy.getDate()).padStart(2, "0");
-    campoFecha.value = `${anio}-${mes}-${dia}`;
+    campoFecha.value = this.obtenerFechaLocalHoy();
   }
 
   obtenerEncabezadoTicket(): iDatosEncabezadoTicket {
@@ -140,7 +275,24 @@ export class vInventario implements iInventario {
     return {
       contraparte: inputCliente?.value.trim() || "Mostrador",
       usuario: inputUsuario?.value.trim() || "Leiro",
-      fecha: campoFecha?.value || new Date().toISOString().slice(0, 10),
+      fecha: campoFecha?.value || this.obtenerFechaLocalHoy(),
+    };
+  }
+
+  obtenerFiltrosInventario(): iFiltrosInventario {
+    return {
+      texto: this.filtroInvBuscar?.value ?? "",
+      tipo: (this.filtroInvTipo?.value ?? "todos") as FiltroTipoProducto,
+      fiscal: (this.filtroInvFiscal?.value ?? "todos") as FiltroFiscal,
+      stock: (this.filtroInvStock?.value ?? "todos") as FiltroStock,
+    };
+  }
+
+  obtenerFiltrosHistorial(): iFiltrosHistorial {
+    return {
+      texto: this.filtroHistBuscar?.value ?? "",
+      tipo: (this.filtroHistTipo?.value ?? "todos") as FiltroTipoTransaccion,
+      fecha: this.filtroHistFecha?.value ?? "",
     };
   }
 
@@ -205,37 +357,54 @@ export class vInventario implements iInventario {
   }
 
   renderizarTabla(
-    productos: mProducto[],
+    productosVisibles: mProducto[],
+    totalCatalogo: number,
     tasaBCV: number,
     valorTotalUSD: number
   ): void {
     const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
+    const lblResultados = document.getElementById("lbl-inv-resultados");
     if (!cuerpoTabla) return;
 
-    if (productos.length === 0) {
+    if (lblResultados) {
+      lblResultados.textContent =
+        totalCatalogo === 0
+          ? ""
+          : `Mostrando ${productosVisibles.length} de ${totalCatalogo} artículos`;
+    }
+
+    if (totalCatalogo === 0) {
       cuerpoTabla.innerHTML = `
         <tr>
-          <td colspan="6" class="celda-vacia">
+          <td colspan="7" class="celda-vacia">
             No hay artículos registrados. Pulsa "Nuevo Producto" para cargar tu inventario.
           </td>
         </tr>
       `;
+    } else if (productosVisibles.length === 0) {
+      cuerpoTabla.innerHTML = `
+        <tr>
+          <td colspan="7" class="celda-vacia">
+            Ningún artículo coincide con los filtros seleccionados.
+          </td>
+        </tr>
+      `;
     } else {
-      cuerpoTabla.innerHTML = productos
+      cuerpoTabla.innerHTML = productosVisibles
         .map((prod) => {
           const precioBs = prod.calcPrecioBs(tasaBCV);
           const totalFilaUSD = prod.calcValorStockUSD();
           const claseBadgeStock = prod.tieneStockBajo()
             ? "badge-neutro badge-solido"
             : "badge-neutro";
+          const codigoEsc = this.escaparHtml(prod.codigo);
 
           return `
             <tr>
               <td>
                 <strong>${this.escaparHtml(prod.nombre)}</strong>
-                <span class="detalle-secundario">${
-                  prod.tipo() === "peso" ? "Granel (kg)" : "Unidad"
-                }</span>
+                <span class="detalle-secundario">${prod.tipo() === "peso" ? "Granel (kg)" : "Unidad"
+            }</span>
               </td>
               <td><span class="badge-neutro">${prod.etiquetaFiscal()}</span></td>
               <td class="celda-numero">
@@ -244,6 +413,16 @@ export class vInventario implements iInventario {
               <td class="celda-numero">$${prod.precioUSD.toFixed(2)} / ${prod.unidadMedida()}</td>
               <td class="celda-numero">Bs ${precioBs.toFixed(2)}</td>
               <td class="celda-numero"><strong>$${totalFilaUSD.toFixed(2)}</strong></td>
+              <td class="celda-numero">
+                <div class="acciones-fila">
+                  <button type="button" class="btn btn-texto" data-editar-codigo="${codigoEsc}">
+                    Editar
+                  </button>
+                  <button type="button" class="btn btn-texto" data-eliminar-codigo="${codigoEsc}">
+                    Eliminar
+                  </button>
+                </div>
+              </td>
             </tr>
           `;
         })
@@ -253,7 +432,7 @@ export class vInventario implements iInventario {
     const lblTipos = document.getElementById("lbl-inv-tipos");
     const lblActivos = document.getElementById("lbl-inv-activos");
 
-    if (lblTipos) lblTipos.textContent = String(productos.length);
+    if (lblTipos) lblTipos.textContent = String(totalCatalogo);
     if (lblActivos) lblActivos.textContent = `$${valorTotalUSD.toFixed(2)}`;
   }
 
@@ -311,9 +490,8 @@ export class vInventario implements iInventario {
             <tr>
               <td>
                 <strong>${this.escaparHtml(item.nombre)}</strong>
-                <span class="detalle-secundario">${
-                  item.esExentoIVA ? "Exento" : "IVA 16%"
-                }</span>
+                <span class="detalle-secundario">${item.esExentoIVA ? "Exento" : "IVA 16%"
+            }</span>
               </td>
               <td><span class="${claseTipo}">${tipoTexto}</span></td>
               <td class="celda-numero">${item.cantidad} ${item.unidad}</td>
@@ -353,11 +531,22 @@ export class vInventario implements iInventario {
     }
   }
 
-  renderizarHistorial(historial: mTransaccion[]): void {
+  renderizarHistorial(
+    historialVisible: mTransaccion[],
+    totalHistorial: number
+  ): void {
     const cuerpoHistorial = document.getElementById("cuerpo-tabla-historial");
+    const lblResultados = document.getElementById("lbl-hist-resultados");
     if (!cuerpoHistorial) return;
 
-    if (historial.length === 0) {
+    if (lblResultados) {
+      lblResultados.textContent =
+        totalHistorial === 0
+          ? ""
+          : `Mostrando ${historialVisible.length} de ${totalHistorial} movimientos`;
+    }
+
+    if (totalHistorial === 0) {
       cuerpoHistorial.innerHTML = `
         <tr>
           <td colspan="6" class="celda-vacia">
@@ -368,9 +557,20 @@ export class vInventario implements iInventario {
       return;
     }
 
+    if (historialVisible.length === 0) {
+      cuerpoHistorial.innerHTML = `
+        <tr>
+          <td colspan="6" class="celda-vacia">
+            Ninguna transacción coincide con los filtros aplicados.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
     const filas: string[] = [];
-    for (let i = historial.length - 1; i >= 0; i--) {
-      const tx = historial[i];
+    for (let i = historialVisible.length - 1; i >= 0; i--) {
+      const tx = historialVisible[i];
       const claseBadge =
         tx.tipo() === "venta" ? "badge-neutro badge-solido" : "badge-neutro";
 
@@ -441,6 +641,101 @@ export class vInventario implements iInventario {
     }
   }
 
+  abrirCierreDiario(cierre: iCierreDiario): void {
+    this.renderizarCierreDiario(cierre);
+    if (this.modalCierre) this.modalCierre.hidden = false;
+  }
+
+  renderizarCierreDiario(cierre: iCierreDiario): void {
+    if (this.inputFechaCierre) this.inputFechaCierre.value = cierre.fecha;
+
+    const tasaEl = document.getElementById("cierre-tasa-bcv");
+    const ticketsEl = document.getElementById("cierre-tickets");
+    const ventasUsdEl = document.getElementById("cierre-ventas-usd");
+    const ventasBsEl = document.getElementById("cierre-ventas-bs");
+    const ivaEl = document.getElementById("cierre-iva-usd");
+    const comprasEl = document.getElementById("cierre-compras-usd");
+    const balanceUsdEl = document.getElementById("cierre-balance-usd");
+    const balanceBsEl = document.getElementById("cierre-balance-bs");
+    const cuerpoCierre = document.getElementById("cuerpo-tabla-cierre");
+
+    if (tasaEl) {
+      tasaEl.textContent = `Tasa BCV aplicada: Bs ${cierre.tasaBCV.toFixed(2)}`;
+    }
+    if (ticketsEl) {
+      ticketsEl.textContent = `${cierre.cantidadTickets} tickets (${cierre.cantidadVentas}V / ${cierre.cantidadCompras}C / ${cierre.cantidadMixtas}M)`;
+    }
+    if (ventasUsdEl) {
+      ventasUsdEl.textContent = `$${cierre.totalVentasUSD.toFixed(2)}`;
+    }
+    if (ventasBsEl) {
+      ventasBsEl.textContent = `Equivalente: Bs ${cierre.totalVentasBs.toFixed(
+        2
+      )}`;
+    }
+    if (ivaEl) ivaEl.textContent = `$${cierre.ivaRecaudadoUSD.toFixed(2)}`;
+    if (comprasEl) {
+      comprasEl.textContent = `$${cierre.totalComprasUSD.toFixed(2)}`;
+    }
+    if (balanceUsdEl) {
+      const signo = cierre.balanceNetoUSD < 0 ? "-" : "";
+      balanceUsdEl.textContent = `${signo}$${Math.abs(
+        cierre.balanceNetoUSD
+      ).toFixed(2)}`;
+    }
+    if (balanceBsEl) {
+      balanceBsEl.textContent = `Equivalente: Bs ${cierre.balanceNetoBs.toFixed(
+        2
+      )}`;
+    }
+
+    if (!cuerpoCierre) return;
+
+    if (cierre.transacciones.length === 0) {
+      cuerpoCierre.innerHTML = `
+        <tr>
+          <td colspan="4" class="celda-vacia">
+            No se registraron movimientos en la fecha ${this.escaparHtml(
+        cierre.fecha
+      )}.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    cuerpoCierre.innerHTML = cierre.transacciones
+      .map((tx) => {
+        const claseBadge =
+          tx.tipo() === "venta" ? "badge-neutro badge-solido" : "badge-neutro";
+        return `
+          <tr>
+            <td><strong>${this.escaparHtml(tx.ticket)}</strong></td>
+            <td><span class="${claseBadge}">${tx.etiquetaTipo()}</span></td>
+            <td>${this.escaparHtml(tx.contraparte)}</td>
+            <td class="celda-numero"><strong>$${tx.totalUSD.toFixed(2)}</strong></td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  cerrarCierreDiario(): void {
+    if (this.modalCierre) this.modalCierre.hidden = true;
+  }
+
+  descargarArchivo(archivo: iArchivoExportado): void {
+    const blob = new Blob([archivo.contenido], { type: archivo.mimeType });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = archivo.nombreArchivo;
+    document.body.appendChild(enlace);
+    enlace.click();
+    document.body.removeChild(enlace);
+    URL.revokeObjectURL(url);
+  }
+
   reiniciarFormularioTicket(): void {
     const selectProducto = document.getElementById(
       "select-producto-ticket"
@@ -497,6 +792,27 @@ export class vInventario implements iInventario {
     }, 5000);
   }
 
+  abrirConfirmacion(
+    titulo: string,
+    mensaje: string,
+    alConfirmar: () => void,
+    textoBotonAceptar: string = "Eliminar"
+  ): void {
+    this.callbackConfirmacion = alConfirmar;
+    if (this.tituloConfirmar) this.tituloConfirmar.textContent = titulo;
+    if (this.textoConfirmar) this.textoConfirmar.textContent = mensaje;
+    if (this.btnAceptarConfirmar) {
+      this.btnAceptarConfirmar.textContent = textoBotonAceptar;
+    }
+    if (this.modalConfirmar) this.modalConfirmar.hidden = false;
+    this.btnCancelarConfirmar?.focus();
+  }
+
+  cerrarConfirmacion(): void {
+    if (this.modalConfirmar) this.modalConfirmar.hidden = true;
+    this.callbackConfirmacion = null;
+  }
+
   onAgregarAlTicket(callback: (datos: iDatosAgregarTicket) => void): void {
     this.btnAgregarAlTicket?.addEventListener("click", () => {
       const selectProducto = document.getElementById(
@@ -534,6 +850,98 @@ export class vInventario implements iInventario {
       const indice = Number(boton.dataset.eliminarIndice);
       if (!Number.isNaN(indice)) {
         callback(indice);
+      }
+    });
+  }
+
+  onEditarProducto(callback: (codigo: string) => void): void {
+    const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
+    cuerpoTabla?.addEventListener("click", (e: MouseEvent) => {
+      const objetivo = e.target as HTMLElement | null;
+      const boton = objetivo?.closest<HTMLButtonElement>(
+        "[data-editar-codigo]"
+      );
+      if (!boton?.dataset.editarCodigo) return;
+      callback(boton.dataset.editarCodigo);
+    });
+  }
+
+  onSolicitarEliminarProducto(callback: (codigo: string) => void): void {
+    const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
+    cuerpoTabla?.addEventListener("click", (e: MouseEvent) => {
+      const objetivo = e.target as HTMLElement | null;
+      const boton = objetivo?.closest<HTMLButtonElement>(
+        "[data-eliminar-codigo]"
+      );
+      if (!boton?.dataset.eliminarCodigo) return;
+      callback(boton.dataset.eliminarCodigo);
+    });
+  }
+
+  onCambiarFiltrosInventario(callback: () => void): void {
+    this.filtroInvBuscar?.addEventListener("input", callback);
+    this.filtroInvTipo?.addEventListener("change", callback);
+    this.filtroInvFiscal?.addEventListener("change", callback);
+    this.filtroInvStock?.addEventListener("change", callback);
+
+    this.btnLimpiarFiltrosInv?.addEventListener("click", () => {
+      if (this.filtroInvBuscar) this.filtroInvBuscar.value = "";
+      if (this.filtroInvTipo) this.filtroInvTipo.value = "todos";
+      if (this.filtroInvFiscal) this.filtroInvFiscal.value = "todos";
+      if (this.filtroInvStock) this.filtroInvStock.value = "todos";
+      callback();
+    });
+  }
+
+  onCambiarFiltrosHistorial(callback: () => void): void {
+    this.filtroHistBuscar?.addEventListener("input", callback);
+    this.filtroHistTipo?.addEventListener("change", callback);
+    this.filtroHistFecha?.addEventListener("change", callback);
+
+    this.btnLimpiarFiltrosHist?.addEventListener("click", () => {
+      if (this.filtroHistBuscar) this.filtroHistBuscar.value = "";
+      if (this.filtroHistTipo) this.filtroHistTipo.value = "todos";
+      if (this.filtroHistFecha) this.filtroHistFecha.value = "";
+      callback();
+    });
+  }
+
+  onAbrirCierreDiario(callback: (fecha: string) => void): void {
+    const abrirHoy = (): void => callback(this.obtenerFechaLocalHoy());
+    this.btnAbrirCierrePanel?.addEventListener("click", abrirHoy);
+    this.btnAbrirCierreHistorial?.addEventListener("click", abrirHoy);
+  }
+
+  onCambiarFechaCierre(callback: (fecha: string) => void): void {
+    this.inputFechaCierre?.addEventListener("change", () => {
+      callback(this.inputFechaCierre?.value || this.obtenerFechaLocalHoy());
+    });
+  }
+
+  onExportarCierreCSV(callback: (fecha: string) => void): void {
+    this.btnExportarCierreCSV?.addEventListener("click", () => {
+      callback(this.inputFechaCierre?.value || this.obtenerFechaLocalHoy());
+    });
+  }
+
+  onExportarRespaldoJSON(callback: () => void): void {
+    this.btnExportarRespaldo?.addEventListener("click", callback);
+  }
+
+  onImportarRespaldoJSON(callback: (contenido: string) => void): void {
+    this.inputImportarRespaldo?.addEventListener("change", async () => {
+      const archivo = this.inputImportarRespaldo?.files?.[0];
+      if (!archivo) return;
+
+      try {
+        const contenido = await archivo.text();
+        callback(contenido);
+      } catch {
+        this.mostrarNotificacion("No se pudo leer el archivo seleccionado.");
+      } finally {
+        if (this.inputImportarRespaldo) {
+          this.inputImportarRespaldo.value = "";
+        }
       }
     });
   }
