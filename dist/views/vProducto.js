@@ -1,5 +1,6 @@
 export class vProducto {
     modal = document.getElementById("modal-producto");
+    tituloModal = document.getElementById("titulo-modal-producto");
     btnNuevo = document.getElementById("btn-nuevo-producto");
     btnCerrar = document.getElementById("btn-cerrar-modal");
     btnGuardar = document.getElementById("btn-guardar-producto");
@@ -13,6 +14,7 @@ export class vProducto {
     lblPrecio = document.getElementById("lbl-input-precio");
     inputPrecio = document.getElementById("input-precio");
     inputExentoIVA = document.getElementById("input-exento-iva");
+    codigoEdicion = null;
     constructor() {
         this.registrarEventosModal();
     }
@@ -43,8 +45,8 @@ export class vProducto {
         }
         if (this.lblCantidad) {
             this.lblCantidad.textContent = esPeso
-                ? "Stock inicial (kg)"
-                : "Cantidad inicial (unidades)";
+                ? "Stock disponible (kg)"
+                : "Stock disponible (unidades)";
         }
         if (this.inputCantidad) {
             this.inputCantidad.step = esPeso ? "0.05" : "1";
@@ -66,11 +68,47 @@ export class vProducto {
                 tipo,
                 esExentoIVA: Boolean(this.inputExentoIVA?.checked),
                 pesoMinimoKg: parseFloat(this.inputPesoMinimo?.value ?? "0.05"),
-            });
+            }, this.codigoEdicion);
         });
     }
     abrir() {
+        this.codigoEdicion = null;
+        this.limpiar();
+        if (this.tituloModal) {
+            this.tituloModal.textContent = "Agregar Nuevo Producto";
+        }
+        if (this.btnGuardar) {
+            this.btnGuardar.textContent = "Guardar";
+        }
+        if (this.modal)
+            this.modal.hidden = false;
+        this.inputNombre?.focus();
+    }
+    abrirEdicion(producto) {
+        this.codigoEdicion = producto.codigo;
         this.limpiarError();
+        if (this.tituloModal) {
+            this.tituloModal.textContent = "Editar Producto";
+        }
+        if (this.btnGuardar) {
+            this.btnGuardar.textContent = "Guardar cambios";
+        }
+        if (this.inputNombre)
+            this.inputNombre.value = producto.nombre;
+        if (this.selectTipo)
+            this.selectTipo.value = producto.tipo;
+        if (this.inputPesoMinimo) {
+            this.inputPesoMinimo.value = String(producto.pesoMinimoKg ?? 0.05);
+        }
+        if (this.inputCantidad) {
+            this.inputCantidad.value = String(producto.cantidad);
+        }
+        if (this.inputPrecio) {
+            this.inputPrecio.value = String(producto.precioUSD);
+        }
+        if (this.inputExentoIVA) {
+            this.inputExentoIVA.checked = producto.esExentoIVA;
+        }
         this.actualizarCamposPorTipo();
         if (this.modal)
             this.modal.hidden = false;
@@ -79,6 +117,7 @@ export class vProducto {
     cerrar() {
         if (this.modal)
             this.modal.hidden = true;
+        this.codigoEdicion = null;
         this.limpiarError();
     }
     limpiar() {

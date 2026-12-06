@@ -18,10 +18,21 @@ export class cProducto {
     this.vista = vista;
     this.alGuardar = alGuardar;
 
-    this.vista.onGuardar((datos) => this.guardarProducto(datos));
+    this.vista.onGuardar((datos, codigoEdicion) =>
+      this.guardarProducto(datos, codigoEdicion)
+    );
   }
 
-  private guardarProducto(datos: iDatosProducto): void {
+  abrirEdicion(codigo: string): void {
+    const producto = this.modelo.buscarProducto(codigo);
+    if (!producto) return;
+    this.vista.abrirEdicion(producto.toJSON());
+  }
+
+  private guardarProducto(
+    datos: iDatosProducto,
+    codigoEdicion: string | null
+  ): void {
     this.vista.limpiarError();
 
     if (!datos.nombre) {
@@ -46,39 +57,51 @@ export class cProducto {
       return;
     }
 
-    const codigo = `PROD-${Date.now()}`;
-    const nuevoProducto: mProducto =
+    const codigo = codigoEdicion ?? `PROD-${Date.now()}`;
+    const producto: mProducto =
       datos.tipo === "peso"
         ? new mProductoPeso({
-            codigo,
-            nombre: datos.nombre,
-            cantidad: datos.cantidad,
-            precioUSD: datos.precioUSD,
-            esExentoIVA: datos.esExentoIVA,
-            pesoMinimoKg: datos.pesoMinimoKg,
-          })
+          codigo,
+          nombre: datos.nombre,
+          cantidad: datos.cantidad,
+          precioUSD: datos.precioUSD,
+          esExentoIVA: datos.esExentoIVA,
+          pesoMinimoKg: datos.pesoMinimoKg,
+        })
         : new mProductoUnidad({
-            codigo,
-            nombre: datos.nombre,
-            cantidad: datos.cantidad,
-            precioUSD: datos.precioUSD,
-            esExentoIVA: datos.esExentoIVA,
-          });
+          codigo,
+          nombre: datos.nombre,
+          cantidad: datos.cantidad,
+          precioUSD: datos.precioUSD,
+          esExentoIVA: datos.esExentoIVA,
+        });
 
-    if (!nuevoProducto.validarCantidad(datos.cantidad, true)) {
+    if (!producto.validarCantidad(datos.cantidad, true)) {
       const msg =
         datos.tipo === "unidad"
-          ? "Para artículos por unidad, la cantidad inicial debe ser un número entero mayor o igual a 0."
-          : "Para artículos por peso, el stock inicial debe ser un número válido mayor o igual a 0.";
+          ? "Para artículos por unidad, el stock debe ser un número entero mayor o igual a 0."
+          : "Para artículos por peso, el stock debe ser un número válido mayor o igual a 0.";
       this.vista.mostrarError(msg);
       return;
     }
 
-    this.modelo.agregarProducto(nuevoProducto);
+    if (codigoEdicion !== null) {
+      const resultado = this.modelo.actualizarProducto(codigoEdicion, producto);
+      if (!resultado.ok) {
+        this.vista.mostrarError(resultado.mensaje);
+        return;
+      }
+      this.vista.limpiar();
+      this.vista.cerrar();
+      this.alGuardar(resultado.mensaje);
+      return;
+    }
+
+    this.modelo.agregarProducto(producto);
     this.vista.limpiar();
     this.vista.cerrar();
     this.alGuardar(
-      `Producto "${nuevoProducto.nombre}" agregado al inventario (${nuevoProducto.etiquetaFiscal()}).`
+      `Producto "${producto.nombre}" agregado al inventario (${producto.etiquetaFiscal()}).`
     );
   }
 }

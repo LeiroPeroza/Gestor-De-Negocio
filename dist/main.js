@@ -8,9 +8,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const vistaInventario = new vInventario();
     const vistaProducto = new vProducto();
     const controladorInventario = new cInventario(modeloInventario, vistaInventario);
-    new cProducto(modeloInventario, vistaProducto, (mensaje) => {
+    const controladorProducto = new cProducto(modeloInventario, vistaProducto, (mensaje) => {
         controladorInventario.refrescarVistas();
         controladorInventario.notificar(mensaje);
+    });
+    controladorInventario.registrarEditorProducto((codigo) => {
+        controladorProducto.abrirEdicion(codigo);
     });
     controladorInventario.iniciar();
 });
