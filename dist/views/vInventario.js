@@ -1,0 +1,426 @@
+export class vInventario {
+    btnMenuPanel = document.getElementById("btn-menu-panel");
+    btnMenuInventario = document.getElementById("btn-menu-inventario");
+    btnMenuHistorial = document.getElementById("btn-menu-historial");
+    btnAbrirTicket = document.getElementById("btn-abrir-ticket");
+    btnCancelarTicket = document.getElementById("btn-cancelar-ticket");
+    btnAgregarAlTicket = document.getElementById("btn-agregar-al-ticket");
+    btnProcesarTicket = document.getElementById("btn-procesar-ticket");
+    pantallaPanel = document.getElementById("pantalla-panel");
+    pantallaInventario = document.getElementById("pantalla-inventario");
+    pantallaHistorial = document.getElementById("pantalla-historial");
+    pantallaTicket = document.getElementById("pantalla-ticket");
+    tituloCabecera = document.getElementById("titulo-cabecera");
+    notificacion = document.getElementById("notificacion-app");
+    notificacionTexto = document.getElementById("notificacion-texto");
+    btnCerrarNotificacion = document.getElementById("btn-cerrar-notificacion");
+    errorTicket = document.getElementById("error-ticket");
+    temporizadorAviso = null;
+    constructor() {
+        this.registrarNavegacion();
+        this.registrarComportamientoFormularioTicket();
+    }
+    registrarNavegacion() {
+        const manejarClick = (e, pantalla) => {
+            e.preventDefault();
+            this.mostrarPantalla(pantalla);
+        };
+        this.btnMenuPanel?.addEventListener("click", (e) => manejarClick(e, "panel"));
+        this.btnMenuInventario?.addEventListener("click", (e) => manejarClick(e, "inventario"));
+        this.btnMenuHistorial?.addEventListener("click", (e) => manejarClick(e, "historial"));
+        this.btnAbrirTicket?.addEventListener("click", () => this.mostrarPantalla("ticket"));
+        this.btnCerrarNotificacion?.addEventListener("click", () => {
+            if (this.notificacion)
+                this.notificacion.hidden = true;
+        });
+    }
+    registrarComportamientoFormularioTicket() {
+        const selectProducto = document.getElementById("select-producto-ticket");
+        const inputCantidad = document.getElementById("input-cantidad-ticket");
+        const selectTipo = document.getElementById("select-tipo-transaccion");
+        const lblCantidad = document.getElementById("lbl-cantidad-ticket");
+        selectProducto?.addEventListener("change", () => {
+            const opcion = selectProducto.selectedOptions[0];
+            const tipo = opcion?.dataset.tipo;
+            if (!inputCantidad)
+                return;
+            if (tipo === "peso") {
+                inputCantidad.step = "0.05";
+                inputCantidad.min = "0.05";
+                inputCantidad.value = "0.50";
+            }
+            else {
+                inputCantidad.step = "1";
+                inputCantidad.min = "1";
+                inputCantidad.value = "1";
+            }
+            this.limpiarErrorTicket();
+        });
+        selectTipo?.addEventListener("change", () => {
+            if (!lblCantidad)
+                return;
+            lblCantidad.textContent =
+                selectTipo.value === "compra"
+                    ? "Cantidad a comprar"
+                    : "Cantidad a vender";
+            this.limpiarErrorTicket();
+        });
+    }
+    escaparHtml(texto) {
+        return texto
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+    establecerFechaDispositivo() {
+        const campoFecha = document.getElementById("fecha-actual");
+        if (!campoFecha)
+            return;
+        const hoy = new Date();
+        const anio = hoy.getFullYear();
+        const mes = String(hoy.getMonth() + 1).padStart(2, "0");
+        const dia = String(hoy.getDate()).padStart(2, "0");
+        campoFecha.value = `${anio}-${mes}-${dia}`;
+    }
+    obtenerEncabezadoTicket() {
+        const inputCliente = document.getElementById("input-cliente");
+        const inputUsuario = document.getElementById("input-usuario");
+        const campoFecha = document.getElementById("fecha-actual");
+        return {
+            contraparte: inputCliente?.value.trim() || "Mostrador",
+            usuario: inputUsuario?.value.trim() || "Leiro",
+            fecha: campoFecha?.value || new Date().toISOString().slice(0, 10),
+        };
+    }
+    mostrarPantalla(pantalla) {
+        const pantallas = {
+            panel: this.pantallaPanel,
+            inventario: this.pantallaInventario,
+            historial: this.pantallaHistorial,
+            ticket: this.pantallaTicket,
+        };
+        const titulos = {
+            panel: "Panel Principal",
+            inventario: "Control de Inventario",
+            historial: "Transacciones",
+            ticket: "Nueva Transacción",
+        };
+        const botones = {
+            panel: this.btnMenuPanel,
+            inventario: this.btnMenuInventario,
+            historial: this.btnMenuHistorial,
+        };
+        Object.values(pantallas).forEach((el) => {
+            if (el)
+                el.hidden = true;
+        });
+        [this.btnMenuPanel, this.btnMenuInventario, this.btnMenuHistorial].forEach((btn) => {
+            btn?.classList.remove("activo");
+            btn?.removeAttribute("aria-current");
+        });
+        const actual = pantallas[pantalla];
+        if (actual)
+            actual.hidden = false;
+        if (this.tituloCabecera)
+            this.tituloCabecera.textContent = titulos[pantalla];
+        const botonActivo = botones[pantalla];
+        if (botonActivo) {
+            botonActivo.classList.add("activo");
+            botonActivo.setAttribute("aria-current", "page");
+        }
+        if (pantalla === "ticket") {
+            this.establecerFechaDispositivo();
+            this.limpiarErrorTicket();
+        }
+    }
+    actualizarTasaBCV(texto, estado) {
+        const contenedor = document.getElementById("tasa-bcv");
+        const etiquetaTexto = document.getElementById("tasa-bcv-texto");
+        if (etiquetaTexto)
+            etiquetaTexto.textContent = texto;
+        if (!contenedor)
+            return;
+        contenedor.classList.toggle("is-loading", estado === "cargando");
+        contenedor.classList.toggle("is-offline", estado === "offline");
+        contenedor.setAttribute("aria-busy", String(estado === "cargando"));
+    }
+    renderizarTabla(productos, tasaBCV, valorTotalUSD) {
+        const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
+        if (!cuerpoTabla)
+            return;
+        if (productos.length === 0) {
+            cuerpoTabla.innerHTML = `
+        <tr>
+          <td colspan="6" class="celda-vacia">
+            No hay artículos registrados. Pulsa "Nuevo Producto" para cargar tu inventario.
+          </td>
+        </tr>
+      `;
+        }
+        else {
+            cuerpoTabla.innerHTML = productos
+                .map((prod) => {
+                const precioBs = prod.calcPrecioBs(tasaBCV);
+                const totalFilaUSD = prod.calcValorStockUSD();
+                const claseBadgeStock = prod.tieneStockBajo()
+                    ? "badge-neutro badge-solido"
+                    : "badge-neutro";
+                return `
+            <tr>
+              <td>
+                <strong>${this.escaparHtml(prod.nombre)}</strong>
+                <span class="detalle-secundario">${prod.tipo() === "peso" ? "Granel (kg)" : "Unidad"}</span>
+              </td>
+              <td><span class="badge-neutro">${prod.etiquetaFiscal()}</span></td>
+              <td class="celda-numero">
+                <span class="${claseBadgeStock}">${prod.formatearCantidad()}</span>
+              </td>
+              <td class="celda-numero">$${prod.precioUSD.toFixed(2)} / ${prod.unidadMedida()}</td>
+              <td class="celda-numero">Bs ${precioBs.toFixed(2)}</td>
+              <td class="celda-numero"><strong>$${totalFilaUSD.toFixed(2)}</strong></td>
+            </tr>
+          `;
+            })
+                .join("");
+        }
+        const lblTipos = document.getElementById("lbl-inv-tipos");
+        const lblActivos = document.getElementById("lbl-inv-activos");
+        if (lblTipos)
+            lblTipos.textContent = String(productos.length);
+        if (lblActivos)
+            lblActivos.textContent = `$${valorTotalUSD.toFixed(2)}`;
+    }
+    renderizarSelectProductos(productos) {
+        const selectProducto = document.getElementById("select-producto-ticket");
+        if (!selectProducto)
+            return;
+        selectProducto.innerHTML =
+            '<option value="">-- Seleccione un producto --</option>';
+        for (const prod of productos) {
+            const opcion = document.createElement("option");
+            opcion.value = prod.codigo;
+            opcion.dataset.tipo = prod.tipo();
+            const etiquetaStock = prod.cantidad > 0
+                ? `Stock: ${prod.formatearCantidad()}`
+                : "AGOTADO (solo compra)";
+            opcion.text = `${prod.nombre} (${etiquetaStock}) — $${prod.precioUSD.toFixed(2)}/${prod.unidadMedida()} [${prod.etiquetaFiscal()}]`;
+            selectProducto.appendChild(opcion);
+        }
+    }
+    renderizarCarrito(carrito, resumen, tasaBCV) {
+        const cuerpoTicket = document.getElementById("cuerpo-tabla-ticket");
+        if (!cuerpoTicket)
+            return;
+        if (carrito.length === 0) {
+            cuerpoTicket.innerHTML = `
+        <tr>
+          <td colspan="7" class="celda-vacia">
+            La lista de artículos está vacía. Selecciona un producto para comenzar.
+          </td>
+        </tr>
+      `;
+        }
+        else {
+            cuerpoTicket.innerHTML = carrito
+                .map((item, indice) => {
+                const tipoTexto = item.tipoOperacion === "venta" ? "VENTA" : "COMPRA";
+                const claseTipo = item.tipoOperacion === "venta"
+                    ? "badge-neutro badge-solido"
+                    : "badge-neutro";
+                return `
+            <tr>
+              <td>
+                <strong>${this.escaparHtml(item.nombre)}</strong>
+                <span class="detalle-secundario">${item.esExentoIVA ? "Exento" : "IVA 16%"}</span>
+              </td>
+              <td><span class="${claseTipo}">${tipoTexto}</span></td>
+              <td class="celda-numero">${item.cantidad} ${item.unidad}</td>
+              <td class="celda-numero">$${item.precioUSD.toFixed(2)}</td>
+              <td class="celda-numero">$${item.ivaUSD.toFixed(2)}</td>
+              <td class="celda-numero"><strong>$${item.totalUSD.toFixed(2)}</strong></td>
+              <td class="celda-numero">
+                <button type="button" class="btn btn-texto" data-eliminar-indice="${indice}">
+                  Quitar
+                </button>
+              </td>
+            </tr>
+          `;
+            })
+                .join("");
+        }
+        const totalBs = +(resumen.totalUSD * tasaBCV).toFixed(2);
+        const lblTotalArticulos = document.getElementById("lbl-total-articulos");
+        const lblSubtotalUsd = document.getElementById("lbl-subtotal-usd");
+        const lblIvaUsd = document.getElementById("lbl-iva-usd");
+        const lblTotalFinal = document.getElementById("lbl-total-final");
+        if (lblTotalArticulos) {
+            lblTotalArticulos.textContent = String(resumen.totalArticulos);
+        }
+        if (lblSubtotalUsd) {
+            lblSubtotalUsd.textContent = `$${resumen.subtotalUSD.toFixed(2)}`;
+        }
+        if (lblIvaUsd) {
+            lblIvaUsd.textContent = `$${resumen.ivaUSD.toFixed(2)}`;
+        }
+        if (lblTotalFinal) {
+            lblTotalFinal.innerHTML = `$${resumen.totalUSD.toFixed(2)}<span class="detalle-secundario">Bs ${totalBs.toFixed(2)}</span>`;
+        }
+    }
+    renderizarHistorial(historial) {
+        const cuerpoHistorial = document.getElementById("cuerpo-tabla-historial");
+        if (!cuerpoHistorial)
+            return;
+        if (historial.length === 0) {
+            cuerpoHistorial.innerHTML = `
+        <tr>
+          <td colspan="6" class="celda-vacia">
+            No hay transacciones registradas todavía.
+          </td>
+        </tr>
+      `;
+            return;
+        }
+        const filas = [];
+        for (let i = historial.length - 1; i >= 0; i--) {
+            const tx = historial[i];
+            const claseBadge = tx.tipo() === "venta" ? "badge-neutro badge-solido" : "badge-neutro";
+            const detalleHtml = tx.detalle.length > 0
+                ? tx.detalle.map((d) => this.escaparHtml(d)).join("<br>")
+                : "Sin detalle";
+            filas.push(`
+        <tr>
+          <td><strong>${this.escaparHtml(tx.ticket)}</strong></td>
+          <td>${this.escaparHtml(tx.fecha)}</td>
+          <td>
+            ${this.escaparHtml(tx.contraparte)}
+            <span class="detalle-secundario">Op: ${this.escaparHtml(tx.usuario)}</span>
+          </td>
+          <td>
+            <span class="${claseBadge}">${tx.etiquetaTipo()}</span>
+            <span class="detalle-secundario">${detalleHtml}</span>
+          </td>
+          <td class="celda-numero">$${tx.ivaUSD.toFixed(2)}</td>
+          <td class="celda-numero"><strong>$${tx.totalUSD.toFixed(2)}</strong></td>
+        </tr>
+      `);
+        }
+        cuerpoHistorial.innerHTML = filas.join("");
+    }
+    renderizarDashboard(totalVentasUSD, totalComprasUSD, totalStock, tasaBCV, alertas) {
+        const dashVentas = document.getElementById("dash-ventas");
+        const dashVentasBs = document.getElementById("dash-ventas-bs");
+        const dashCompras = document.getElementById("dash-compras");
+        const dashStock = document.getElementById("dash-stock");
+        const dashAlertas = document.getElementById("dash-alertas");
+        if (dashVentas)
+            dashVentas.textContent = `$${totalVentasUSD.toFixed(2)}`;
+        if (dashVentasBs) {
+            dashVentasBs.textContent = `Equivalente: Bs ${(totalVentasUSD * tasaBCV).toFixed(2)}`;
+        }
+        if (dashCompras)
+            dashCompras.textContent = `$${totalComprasUSD.toFixed(2)}`;
+        if (dashStock)
+            dashStock.textContent = String(totalStock);
+        if (dashAlertas) {
+            if (alertas.length === 0) {
+                dashAlertas.innerHTML =
+                    '<li class="sin-alertas">Todo el inventario se encuentra sobre el umbral mínimo.</li>';
+            }
+            else {
+                dashAlertas.innerHTML = alertas
+                    .map((prod) => `
+              <li>
+                <span>${this.escaparHtml(prod.nombre)}</span>
+                <span class="badge-neutro badge-solido">Quedan ${prod.formatearCantidad()}</span>
+              </li>
+            `)
+                    .join("");
+            }
+        }
+    }
+    reiniciarFormularioTicket() {
+        const selectProducto = document.getElementById("select-producto-ticket");
+        const inputCantidad = document.getElementById("input-cantidad-ticket");
+        const selectTipo = document.getElementById("select-tipo-transaccion");
+        const lblCantidad = document.getElementById("lbl-cantidad-ticket");
+        if (selectProducto)
+            selectProducto.value = "";
+        if (inputCantidad) {
+            inputCantidad.step = "1";
+            inputCantidad.min = "1";
+            inputCantidad.value = "1";
+        }
+        if (selectTipo)
+            selectTipo.value = "venta";
+        if (lblCantidad)
+            lblCantidad.textContent = "Cantidad a vender";
+    }
+    establecerProcesandoTicket(procesando) {
+        if (!this.btnProcesarTicket)
+            return;
+        this.btnProcesarTicket.disabled = procesando;
+        this.btnProcesarTicket.textContent = procesando
+            ? "Procesando..."
+            : "Procesar";
+    }
+    mostrarErrorTicket(mensaje) {
+        if (!this.errorTicket)
+            return;
+        this.errorTicket.textContent = mensaje;
+        this.errorTicket.hidden = false;
+    }
+    limpiarErrorTicket() {
+        if (!this.errorTicket)
+            return;
+        this.errorTicket.textContent = "";
+        this.errorTicket.hidden = true;
+    }
+    mostrarNotificacion(mensaje) {
+        if (!this.notificacion || !this.notificacionTexto)
+            return;
+        this.notificacionTexto.textContent = mensaje;
+        this.notificacion.hidden = false;
+        if (this.temporizadorAviso !== null) {
+            window.clearTimeout(this.temporizadorAviso);
+        }
+        this.temporizadorAviso = window.setTimeout(() => {
+            if (this.notificacion)
+                this.notificacion.hidden = true;
+        }, 5000);
+    }
+    onAgregarAlTicket(callback) {
+        this.btnAgregarAlTicket?.addEventListener("click", () => {
+            const selectProducto = document.getElementById("select-producto-ticket");
+            const inputCantidad = document.getElementById("input-cantidad-ticket");
+            const selectTipo = document.getElementById("select-tipo-transaccion");
+            if (!selectProducto || !inputCantidad || !selectTipo)
+                return;
+            const tipoOperacion = selectTipo.value === "compra" ? "compra" : "venta";
+            callback({
+                codigo: selectProducto.value,
+                cantidad: parseFloat(inputCantidad.value),
+                tipoOperacion,
+            });
+        });
+    }
+    onEliminarDelCarrito(callback) {
+        const cuerpoTicket = document.getElementById("cuerpo-tabla-ticket");
+        cuerpoTicket?.addEventListener("click", (e) => {
+            const objetivo = e.target;
+            const boton = objetivo?.closest("[data-eliminar-indice]");
+            if (!boton)
+                return;
+            const indice = Number(boton.dataset.eliminarIndice);
+            if (!Number.isNaN(indice)) {
+                callback(indice);
+            }
+        });
+    }
+    onProcesarTicket(callback) {
+        this.btnProcesarTicket?.addEventListener("click", callback);
+    }
+    onCancelarTicket(callback) {
+        this.btnCancelarTicket?.addEventListener("click", callback);
+    }
+}

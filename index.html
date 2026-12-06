@@ -2,292 +2,357 @@
 <html lang="es">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema de Inventario</title>
-    <link rel="stylesheet" href="./styles/styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi Negocio — Gestión de Inventario</title>
+  <link rel="stylesheet" href="./styles/styles.css">
 </head>
 
 <body>
+  <div class="contenedor-principal">
 
-    <!--CONTENEDOR PRINCIPAL-->
+    <!-- BARRA LATERAL -->
+    <aside class="barra-lateral" aria-label="Navegación principal">
+      <div class="logo-contenedor">
+        <span class="logo-texto">Mi Negocio</span>
+        <span class="logo-subtitulo">Control de Bodega</span>
+      </div>
 
-    <div class="contenedor-principal">
+      <nav class="navegacion">
+        <ul class="lista-menu">
+          <li class="item-menu">
+            <a href="#" id="btn-menu-panel" class="enlace-menu">
+              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7"></rect>
+                <rect x="14" y="3" width="7" height="7"></rect>
+                <rect x="3" y="14" width="7" height="7"></rect>
+                <rect x="14" y="14" width="7" height="7"></rect>
+              </svg>
+              <span>Panel</span>
+            </a>
+          </li>
+          <li class="item-menu">
+            <a href="#" id="btn-menu-inventario" class="enlace-menu activo" aria-current="page">
+              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+              </svg>
+              <span>Inventario</span>
+            </a>
+          </li>
+          <li class="item-menu">
+            <a href="#" id="btn-menu-historial" class="enlace-menu">
+              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <span>Transacciones</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </aside>
 
-        <!--BARRA LATERAL-->
+    <!-- ÁREA PRINCIPAL -->
+    <main class="contenido-principal">
 
-        <aside class="barra-lateral">
-            <div class="logo-contenedor">
-                <h2 class="logo-texto">Mi Negocio</h2>
-            </div>
-
-            <nav class="navegacion">
-                <ul class="lista-menu">
-                    <li class="item-menu"><a href="#" id="btn-menu-panel" class="enlace-menu">Panel Principal</a>
-                    </li>
-                    <li class="item-menu"><a href="#" id="btn-menu-inventario" class="enlace-menu activo">
-                            Inventario</a></li>
-                    <li class="item-menu"><a href="#" id="btn-menu-historial" class="enlace-menu">Transacciones</a>
-                    </li>
-                </ul>
-            </nav>
-        </aside>
-
-        <!--ÁREA PRINCIPAL DE CONTENIDO-->
-
-        <main class="contenido-principal">
-
-            <!--HEADER-->
-
-            <header class="cabecera-superior">
-                <div class="titulo-seccion">
-                    <h1 id="titulo-cabecera">Control de Inventario</h1>
-                </div>
-                <div class="indicador-api">
-                    <span class="tasa-bcv">Tasa BCV: Cargando...</span>
-                </div>
-            </header>
-
-
-            <!-- PANTALLA 1: PANEL PRINCIPAL -->
-
-            <section id="pantalla-panel" class="area-trabajo" style="display: none;">
-                <div class="cabecera-ticket" style="margin-bottom: 20px;">
-                    <h2>Resumen del Negocio</h2>
-                </div>
-                <div class="dashboard-grid">
-
-                    <!-- Tarjeta 1: Ventas -->
-
-                    <div class="card-dashboard">
-                        <h3>💰 Total Ventas (USD)</h3>
-                        <p id="dash-ventas">$0.00</p>
-                    </div>
-
-                    <!-- Tarjeta 2: Stock -->
-
-                    <div class="card-dashboard">
-                        <h3>📦 Productos en Stock</h3>
-                        <p id="dash-stock">0</p>
-                    </div>
-                    <!-- Tarjeta 3: Alertas -->
-
-                    <div class="card-dashboard card-alerta">
-                        <h3>⚠️ Alerta de Stock Bajo</h3>
-                        <ul id="dash-alertas">
-                        </ul>
-                    </div>
-
-                </div>
-            </section>
-
-            <!-- INVENTARIO -->
-
-            <section id="pantalla-inventario" class="area-trabajo">
-                <div class="tarjeta-ticket">
-                    <div class="cabecera-ticket">
-                        <h2>Catálogo de Inventario</h2>
-                        <button id="btn-nuevo-producto" class="btn btn-exito">➕ Nuevo Producto</button>
-                    </div>
-
-                    <div class="contenedor-tabla">
-                        <table class="tabla-articulos">
-                            <thead>
-                                <tr>
-                                    <th>Artículo</th>
-                                    <th>Stock Disponible</th>
-                                    <th>Precio Unit. (USD)</th>
-                                    <th>Precio Unit. (Bs)</th>
-                                    <th>Valor Total (USD)</th>
-                                </tr>
-                            </thead>
-                            <tbody id="cuerpo-tabla-inventario">
-
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="resumen-totales">
-                        <div class="caja-totales">
-                            <div class="fila-total">
-                                <span>Total Artículos Diferentes:</span>
-                                <strong id="lbl-inv-tipos">0</strong>
-                            </div>
-                            <div class="fila-total total-final">
-                                <span>VALOR DE ACTIVOS</span>
-                                <strong id="lbl-inv-activos">0.00$</strong>
-                            </div>
-                        </div>
-                    </div>
-
-
-                </div>
-            </section>
-
-            <!-- PANTALLA 4: HISTORIAL DE TRANSACCIONES -->
-
-            <section id="pantalla-historial" class="area-trabajo" style="display: none;">
-                <div class="tarjeta-ticket">
-                    <div class="cabecera-ticket">
-                        <h2>Historial de Movimientos</h2>
-                        <button id="btn-abrir-ticket" class="btn btn-exito">➕ Nueva Transacción</button>
-                    </div>
-                    <div class="contenedor-tabla">
-                        <table class="tabla-articulos">
-                            <thead>
-                                <tr>
-                                    <th>Ticket #</th>
-                                    <th>Fecha</th>
-                                    <th>Tipo</th>
-                                    <th>Total (USD)</th>
-                                </tr>
-                            </thead>
-                            <tbody id="cuerpo-tabla-historial">
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </section>
-
-            <!-- PANTALLA DE TICKET-->
-
-            <section id="pantalla-ticket" class="area-trabajo" style="display: none;">
-
-                <div class="tarjeta-ticket">
-
-                    <!--CABECERA DEL TICKET-->
-
-                    <div class="cabecera-ticket">
-                        <h2 class="numero-ticket">Nueva Transacción</h2>
-                        <div class="grupo-botones">
-                            <button id="btn-cancelar-ticket" class="btn btn-peligro">Cancelar</button>
-                            <button id="btn-procesar-ticket" class="btn btn-exito">Procesar</button>
-                        </div>
-                    </div>
-
-                    <!-- AGREGAR PRODUCTO A LA FACTURA -->
-
-                    <div class="info-transaccion caja-agregar-producto">
-                        <div class="campo-formulario">
-                            <label>Seleccionar Artículo:</label>
-                            <select id="select-producto-ticket" class="input-select">
-                                <option value="">-- Seleccione un producto --</option>
-                            </select>
-                        </div>
-                        <div class="campo-formulario">
-                            <label>Cantidad a vender:</label>
-                            <input type="number" id="input-cantidad-ticket" min="1" step="1" value="1">
-                        </div>
-                        <div class="campo-formulario alinear-abajo">
-                            <button id="btn-agregar-al-ticket" class="btn btn-exito btn-agregar">➕ Agregar a la
-                                lista</button>
-                        </div>
-                    </div>
-
-                        <!--INFORMACION GENERAL DE LA TRANSACCION-->
-
-                        <div class="info-transaccion">
-
-                            <!--SELECTOR DE TIPO DE OPERACIÓN -->
-
-                            <div class="campo-formulario">
-                                <label>Tipo de Operación:</label>
-                                <select id="select-tipo-transaccion" class="input-select">
-                                    <option value="venta">VENTA (Salida de Stock)</option>
-                                    <option value="compra">COMPRA (Entrada de Stock)</option>
-                                </select>
-                            </div>
-
-                            <div class="campo-formulario">
-                                <label>Cliente / Proveedor:</label>
-                                <input type="text" id="input-cliente" value="Mostrador">
-                            </div>
-                            <div class="campo-formulario">
-                                <label>Usuario:</label>
-                                <input type="text" value="Leiro" readonly>
-                            </div>
-                            <div class="campo-formulario">
-                                <label>Fecha:</label>
-                                <input type="date" id="fecha-actual">
-                            </div>
-                        </div>
-                    
-
-                    <!--TABLA DE PRODUCTOS DEL TICKET-->
-
-                    <div class="contenedor-tabla">
-                        <table class="tabla-articulos">
-                            <thead>
-                                <tr>
-                                    <th>Artículo</th>
-                                    <th>Ubicación</th>
-                                    <th>Cantidad</th>
-                                    <th>Precio (USD)</th>
-                                    <th>Precio (Bs)</th>
-                                    <th>Total (USD)</th>
-                                </tr>
-                            </thead>
-                            <tbody id="cuerpo-tabla-ticket">
-
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!--RESUMEN TOTALES-->
-
-                    <div class="resumen-totales">
-                        <div class="caja-totales">
-                            <div class="fila-total">
-                                <span>Total Artículos:</span>
-                                <strong id="lbl-total-articulos">0</strong>
-                            </div>
-                            <div class="fila-total">
-                                <span>Subtotal:</span>
-                                <strong id="lbl-subtotal-usd">$0.00</strong>
-                            </div>
-                            <div class="fila-total total-final">
-                                <span>TOTAL A PAGAR:</span>
-                                <strong id="lbl-total-final">0.00$ / 0.00bs</strong>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-        </main>
-
-    </div>
-    
-    <!-- MENU MODAL-->
-
-    <div id="modal-producto" class="modal-fondo" style="display: none;">
-        <div class="modal-contenido">
-            <div class="cabecera-ticket">
-                <h2>Agregar Nuevo Producto</h2>
-            </div>
-
-            <div class="campo-formulario" style="margin-top: 15px;">
-                <label>Nombre del Artículo:</label>
-                <input type="text" id="input-nombre" placeholder="Ej: Doritos">
-            </div>
-
-            <div class="campo-formulario" style="margin-top: 15px;">
-                <label>Cantidad (Stock):</label>
-                <input type="number" id="input-cantidad" placeholder="Ej: 20" min="1" step="1">
-            </div>
-
-            <div class="campo-formulario" style="margin-top: 15px; margin-bottom: 20px;">
-                <label>Precio Unitario (USD):</label>
-                <input type="number" step="0.25" id="input-precio" placeholder="Ej: 1.50" min="0">
-            </div>
-
-            <div class="grupo-botones" style="justify-content: flex-end;">
-                <button id="btn-cerrar-modal" class="btn btn-peligro">Cancelar</button>
-                <button id="btn-guardar-producto" class="btn btn-exito">Guardar</button>
-            </div>
+      <!-- HEADER -->
+      <header class="cabecera-superior">
+        <div class="titulo-seccion">
+          <h1 id="titulo-cabecera">Control de Inventario</h1>
         </div>
+        <div class="indicador-api">
+          <span id="tasa-bcv" class="tasa-bcv is-loading" aria-live="polite" aria-busy="true">
+            <span class="tasa-bcv-punto" aria-hidden="true"></span>
+            <span id="tasa-bcv-texto">Tasa BCV: Consultando...</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- BANNER DE NOTIFICACIÓN AMIGABLE -->
+      <div id="notificacion-app" class="notificacion-app" role="status" aria-live="polite" hidden>
+        <span id="notificacion-texto"></span>
+        <button type="button" id="btn-cerrar-notificacion" class="btn-cerrar-aviso" aria-label="Cerrar aviso">
+          Cerrar
+        </button>
+      </div>
+
+      <!-- PANTALLA 1: PANEL PRINCIPAL -->
+      <section id="pantalla-panel" class="area-trabajo" hidden>
+        <div class="cabecera-ticket">
+          <div>
+            <h2>Resumen del Negocio</h2>
+            <p class="subtitulo-seccion">Métricas consolidadas en tiempo real</p>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <!-- KPI DOMINANTE (40px = 2.5x del cuerpo de 16px) -->
+          <article class="card-dashboard card-dashboard--principal">
+            <h3 class="card-etiqueta">Total Ventas (USD)</h3>
+            <p id="dash-ventas" class="kpi-dominante">$0.00</p>
+            <span id="dash-ventas-bs" class="kpi-detalle">Equivalente: Bs 0.00</span>
+          </article>
+
+          <!-- MÉTRICAS SECUNDARIAS -->
+          <article class="card-dashboard">
+            <h3 class="card-etiqueta">Total Compras (USD)</h3>
+            <p id="dash-compras" class="kpi-secundario">$0.00</p>
+            <span class="kpi-detalle">Reposición de inventario</span>
+          </article>
+
+          <article class="card-dashboard">
+            <h3 class="card-etiqueta">Existencias Totales</h3>
+            <p id="dash-stock" class="kpi-secundario">0</p>
+            <span class="kpi-detalle">Unidades y kilogramos en almacén</span>
+          </article>
+
+          <!-- ALERTAS DE STOCK -->
+          <article class="card-dashboard card-dashboard--alertas">
+            <h3 class="card-etiqueta">Alertas de Stock Bajo</h3>
+            <ul id="dash-alertas" class="lista-alertas"></ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- PANTALLA 2: INVENTARIO -->
+      <section id="pantalla-inventario" class="area-trabajo">
+        <div class="tarjeta-ticket">
+          <div class="cabecera-ticket">
+            <div>
+              <h2>Catálogo de Inventario</h2>
+              <p class="subtitulo-seccion">Productos por unidad y a granel con cálculo de IVA</p>
+            </div>
+            <button type="button" id="btn-nuevo-producto" class="btn btn-primario">
+              Nuevo Producto
+            </button>
+          </div>
+
+          <div class="contenedor-tabla">
+            <table class="tabla-articulos">
+              <thead>
+                <tr>
+                  <th>Artículo</th>
+                  <th>Régimen</th>
+                  <th class="celda-numero">Stock Disponible</th>
+                  <th class="celda-numero">Precio Unit. (USD)</th>
+                  <th class="celda-numero">Precio Unit. (Bs)</th>
+                  <th class="celda-numero">Valor Stock (USD)</th>
+                </tr>
+              </thead>
+              <tbody id="cuerpo-tabla-inventario"></tbody>
+            </table>
+          </div>
+
+          <div class="resumen-totales">
+            <div class="caja-totales">
+              <div class="fila-total">
+                <span>Artículos registrados:</span>
+                <strong id="lbl-inv-tipos">0</strong>
+              </div>
+              <div class="fila-total total-final">
+                <span>Valor de activos</span>
+                <strong id="lbl-inv-activos">$0.00</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA 3: HISTORIAL DE TRANSACCIONES -->
+      <section id="pantalla-historial" class="area-trabajo" hidden>
+        <div class="tarjeta-ticket">
+          <div class="cabecera-ticket">
+            <div>
+              <h2>Historial de Movimientos</h2>
+              <p class="subtitulo-seccion">Registro de ventas, compras y operaciones mixtas</p>
+            </div>
+            <button type="button" id="btn-abrir-ticket" class="btn btn-primario">
+              Nueva Transacción
+            </button>
+          </div>
+
+          <div class="contenedor-tabla">
+            <table class="tabla-articulos">
+              <thead>
+                <tr>
+                  <th>Ticket #</th>
+                  <th>Fecha</th>
+                  <th>Contraparte</th>
+                  <th>Operación y Detalle</th>
+                  <th class="celda-numero">IVA (USD)</th>
+                  <th class="celda-numero">Total (USD)</th>
+                </tr>
+              </thead>
+              <tbody id="cuerpo-tabla-historial"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA 4: PROCESAR TICKET -->
+      <section id="pantalla-ticket" class="area-trabajo" hidden>
+        <div class="tarjeta-ticket">
+          <div class="cabecera-ticket">
+            <div>
+              <h2 class="numero-ticket">Nueva Transacción</h2>
+              <p class="subtitulo-seccion">Agrega los artículos y confirma el movimiento</p>
+            </div>
+            <div class="grupo-botones">
+              <button type="button" id="btn-cancelar-ticket" class="btn btn-secundario">Cancelar</button>
+              <button type="button" id="btn-procesar-ticket" class="btn btn-primario">Procesar</button>
+            </div>
+          </div>
+
+          <div id="error-ticket" class="mensaje-error-inline" role="alert" hidden></div>
+
+          <!-- AGREGAR PRODUCTO AL TICKET -->
+          <div class="info-transaccion">
+            <div class="campo-formulario">
+              <label for="select-tipo-transaccion">Tipo de operación</label>
+              <select id="select-tipo-transaccion">
+                <option value="venta">Venta (Salida de stock)</option>
+                <option value="compra">Compra (Entrada de stock)</option>
+              </select>
+            </div>
+
+            <div class="campo-formulario">
+              <label for="select-producto-ticket">Seleccionar artículo</label>
+              <select id="select-producto-ticket">
+                <option value="">-- Seleccione un producto --</option>
+              </select>
+            </div>
+
+            <div class="campo-formulario">
+              <label id="lbl-cantidad-ticket" for="input-cantidad-ticket">Cantidad a vender</label>
+              <input type="number" id="input-cantidad-ticket" min="1" step="1" value="1">
+            </div>
+
+            <div class="campo-formulario alinear-abajo">
+              <button type="button" id="btn-agregar-al-ticket" class="btn btn-secundario">
+                Agregar a la lista
+              </button>
+            </div>
+          </div>
+
+          <!-- METADATOS DE LA TRANSACCIÓN -->
+          <div class="info-transaccion">
+            <div class="campo-formulario">
+              <label for="input-cliente">Cliente / Proveedor</label>
+              <input type="text" id="input-cliente" value="Mostrador" placeholder="Nombre o razón social">
+            </div>
+
+            <div class="campo-formulario">
+              <label for="input-usuario">Operador</label>
+              <input type="text" id="input-usuario" value="Leiro" readonly>
+            </div>
+
+            <div class="campo-formulario">
+              <label for="fecha-actual">Fecha</label>
+              <input type="date" id="fecha-actual">
+            </div>
+          </div>
+
+          <!-- TABLA DEL TICKET -->
+          <div class="contenedor-tabla">
+            <table class="tabla-articulos">
+              <thead>
+                <tr>
+                  <th>Artículo</th>
+                  <th>Operación</th>
+                  <th class="celda-numero">Cantidad</th>
+                  <th class="celda-numero">Precio (USD)</th>
+                  <th class="celda-numero">IVA (USD)</th>
+                  <th class="celda-numero">Total (USD)</th>
+                  <th class="celda-numero">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="cuerpo-tabla-ticket"></tbody>
+            </table>
+          </div>
+
+          <!-- TOTALES DEL TICKET -->
+          <div class="resumen-totales">
+            <div class="caja-totales">
+              <div class="fila-total">
+                <span>Artículos en ticket:</span>
+                <strong id="lbl-total-articulos">0</strong>
+              </div>
+              <div class="fila-total">
+                <span>Subtotal (USD):</span>
+                <strong id="lbl-subtotal-usd">$0.00</strong>
+              </div>
+              <div class="fila-total">
+                <span>IVA (16%):</span>
+                <strong id="lbl-iva-usd">$0.00</strong>
+              </div>
+              <div class="fila-total total-final">
+                <span>Total a pagar</span>
+                <strong id="lbl-total-final">$0.00</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL NUEVO PRODUCTO -->
+  <div id="modal-producto" class="modal-fondo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-producto" hidden>
+    <div class="modal-contenido">
+      <div class="cabecera-ticket">
+        <h2 id="titulo-modal-producto">Agregar Nuevo Producto</h2>
+      </div>
+
+      <div id="error-modal-producto" class="mensaje-error-inline" role="alert" hidden></div>
+
+      <div class="modal-formulario">
+        <div class="campo-formulario">
+          <label for="input-nombre">Nombre del artículo</label>
+          <input type="text" id="input-nombre" placeholder="Ej: Harina PAN / Queso blanco">
+        </div>
+
+        <div class="campo-formulario">
+          <label for="input-tipo-producto">Tipo de venta</label>
+          <select id="input-tipo-producto">
+            <option value="unidad">Por Unidad (empaquetado / enteros)</option>
+            <option value="peso">Por Peso (kg / a granel)</option>
+          </select>
+        </div>
+
+        <div id="grupo-peso-minimo" class="campo-formulario" hidden>
+          <label for="input-peso-minimo">Peso mínimo de venta (kg)</label>
+          <input type="number" id="input-peso-minimo" min="0.05" step="0.05" value="0.05">
+        </div>
+
+        <div class="campo-formulario">
+          <label id="lbl-input-cantidad" for="input-cantidad">Cantidad inicial (unidades)</label>
+          <input type="number" id="input-cantidad" placeholder="Ej: 20" min="0" step="1">
+        </div>
+
+        <div class="campo-formulario">
+          <label id="lbl-input-precio" for="input-precio">Precio unitario (USD)</label>
+          <input type="number" id="input-precio" step="0.01" placeholder="Ej: 1.50" min="0.01">
+        </div>
+
+        <div class="campo-formulario campo-checkbox">
+          <input type="checkbox" id="input-exento-iva">
+          <label for="input-exento-iva">Exento de IVA (Cesta básica)</label>
+        </div>
+      </div>
+
+      <div class="grupo-botones modal-acciones">
+        <button type="button" id="btn-cerrar-modal" class="btn btn-secundario">Cancelar</button>
+        <button type="button" id="btn-guardar-producto" class="btn btn-primario">Guardar</button>
+      </div>
     </div>
-    <script src="./js/principal.js" type="module"></script>
+  </div>
+
+  <script type="module" src="./dist/main.js"></script>
 </body>
 
-</html> 
+</html>

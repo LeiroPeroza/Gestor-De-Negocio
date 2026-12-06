@@ -1,0 +1,42 @@
+export type TipoOperacion = "venta" | "compra";
+export type TipoTransaccion = "venta" | "compra" | "mixta";
+
+export interface iItemCarrito {
+  codigo: string;
+  nombre: string;
+  precioUSD: number;
+  cantidad: number;
+  unidad: string;
+  tipoOperacion: TipoOperacion;
+  esExentoIVA: boolean;
+  subtotalUSD: number;
+  ivaUSD: number;
+  totalUSD: number;
+}
+
+export interface iResumenCarrito {
+  totalArticulos: number;
+  subtotalUSD: number;
+  ivaUSD: number;
+  totalUSD: number;
+}
+
+export interface iDatosEncabezadoTicket {
+  contraparte: string;
+  usuario: string;
+  fecha: string;
+}
+
+export interface iTransaccionSerializada {
+  ticket: string;
+  fecha: string;
+  contraparte: string;
+  usuario: string;
+  tipo: TipoTransaccion;
+  subtotalUSD: number;
+  ivaUSD: number;
+  totalVentasUSD: number;
+  totalComprasUSD: number;
+  totalMovimientoUSD: number;
+  detalle: string[];
+}
