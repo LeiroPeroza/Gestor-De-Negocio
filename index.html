@@ -22,7 +22,8 @@
         <ul class="lista-menu">
           <li class="item-menu">
             <a href="#" id="btn-menu-panel" class="enlace-menu">
-              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
                 <rect x="3" y="3" width="7" height="7"></rect>
                 <rect x="14" y="3" width="7" height="7"></rect>
                 <rect x="3" y="14" width="7" height="7"></rect>
@@ -33,8 +34,11 @@
           </li>
           <li class="item-menu">
             <a href="#" id="btn-menu-inventario" class="enlace-menu activo" aria-current="page">
-              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
+                <path
+                  d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+                </path>
                 <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
                 <line x1="12" y1="22.08" x2="12" y2="12"></line>
               </svg>
@@ -43,7 +47,8 @@
           </li>
           <li class="item-menu">
             <a href="#" id="btn-menu-historial" class="enlace-menu">
-              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
                 <line x1="16" y1="13" x2="8" y2="13"></line>
@@ -130,6 +135,46 @@
               Nuevo Producto
             </button>
           </div>
+          <!-- BUSCADOR Y FILTROS DE INVENTARIO -->
+          <div class="barra-filtros">
+            <div class="campo-formulario">
+              <label for="filtro-inv-buscar">Buscar artículo</label>
+              <input type="search" id="filtro-inv-buscar" placeholder="Nombre o código...">
+            </div>
+
+            <div class="campo-formulario">
+              <label for="filtro-inv-tipo">Tipo de venta</label>
+              <select id="filtro-inv-tipo">
+                <option value="todos">Todos</option>
+                <option value="unidad">Por Unidad</option>
+                <option value="peso">Por Peso (kg)</option>
+              </select>
+            </div>
+
+            <div class="campo-formulario">
+              <label for="filtro-inv-fiscal">Régimen fiscal</label>
+              <select id="filtro-inv-fiscal">
+                <option value="todos">Todos</option>
+                <option value="exento">Exento</option>
+                <option value="gravado">IVA 16%</option>
+              </select>
+            </div>
+
+            <div class="campo-formulario">
+              <label for="filtro-inv-stock">Estado de stock</label>
+              <select id="filtro-inv-stock">
+                <option value="todos">Todos</option>
+                <option value="bajo">Stock bajo</option>
+                <option value="agotado">Agotados</option>
+              </select>
+            </div>
+
+            <div class="campo-formulario alinear-abajo">
+              <button type="button" id="btn-limpiar-filtros-inv" class="btn btn-secundario">Limpiar</button>
+            </div>
+          </div>
+
+          <p id="lbl-inv-resultados" class="meta-resultados"></p>
 
           <div class="contenedor-tabla">
             <table class="tabla-articulos">
@@ -141,6 +186,7 @@
                   <th class="celda-numero">Precio Unit. (USD)</th>
                   <th class="celda-numero">Precio Unit. (Bs)</th>
                   <th class="celda-numero">Valor Stock (USD)</th>
+                  <th class="celda-numero">Acciones</th>
                 </tr>
               </thead>
               <tbody id="cuerpo-tabla-inventario"></tbody>
@@ -174,6 +220,35 @@
               Nueva Transacción
             </button>
           </div>
+
+          <!-- BUSCADOR Y FILTROS DE HISTORIAL -->
+          <div class="barra-filtros barra-filtros--historial">
+            <div class="campo-formulario">
+              <label for="filtro-hist-buscar">Buscar movimiento</label>
+              <input type="search" id="filtro-hist-buscar" placeholder="Ticket, cliente o artículo...">
+            </div>
+
+            <div class="campo-formulario">
+              <label for="filtro-hist-tipo">Tipo de operación</label>
+              <select id="filtro-hist-tipo">
+                <option value="todos">Todas</option>
+                <option value="venta">Venta</option>
+                <option value="compra">Compra</option>
+                <option value="mixta">Mixta</option>
+              </select>
+            </div>
+
+            <div class="campo-formulario">
+              <label for="filtro-hist-fecha">Fecha específica</label>
+              <input type="date" id="filtro-hist-fecha">
+            </div>
+
+            <div class="campo-formulario alinear-abajo">
+              <button type="button" id="btn-limpiar-filtros-hist" class="btn btn-secundario">Limpiar</button>
+            </div>
+          </div>
+
+          <p id="lbl-hist-resultados" class="meta-resultados"></p>
 
           <div class="contenedor-tabla">
             <table class="tabla-articulos">
@@ -302,7 +377,8 @@
   </div>
 
   <!-- MODAL NUEVO PRODUCTO -->
-  <div id="modal-producto" class="modal-fondo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-producto" hidden>
+  <div id="modal-producto" class="modal-fondo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-producto"
+    hidden>
     <div class="modal-contenido">
       <div class="cabecera-ticket">
         <h2 id="titulo-modal-producto">Agregar Nuevo Producto</h2>
@@ -348,6 +424,21 @@
       <div class="grupo-botones modal-acciones">
         <button type="button" id="btn-cerrar-modal" class="btn btn-secundario">Cancelar</button>
         <button type="button" id="btn-guardar-producto" class="btn btn-primario">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMACIÓN DE ELIMINACIÓN -->
+  <div id="modal-confirmar" class="modal-fondo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-confirmar"
+    hidden>
+    <div class="modal-contenido">
+      <div class="cabecera-ticket">
+        <h2 id="titulo-modal-confirmar">Confirmar acción</h2>
+      </div>
+      <p id="texto-modal-confirmar" class="modal-confirmar-texto"></p>
+      <div class="grupo-botones modal-acciones">
+        <button type="button" id="btn-cancelar-confirmar" class="btn btn-secundario">Cancelar</button>
+        <button type="button" id="btn-aceptar-confirmar" class="btn btn-neutro-solido">Eliminar</button>
       </div>
     </div>
   </div>

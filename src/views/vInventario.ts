@@ -5,7 +5,15 @@ import {
   PantallaApp,
 } from "../interfaces/iInventario.js";
 import {
+  FiltroFiscal,
+  FiltroStock,
+  FiltroTipoProducto,
+  iFiltrosInventario,
+} from "../interfaces/iProducto.js";
+import {
+  FiltroTipoTransaccion,
   iDatosEncabezadoTicket,
+  iFiltrosHistorial,
   iItemCarrito,
   iResumenCarrito,
   TipoOperacion,
@@ -38,9 +46,53 @@ export class vInventario implements iInventario {
   private errorTicket = document.getElementById("error-ticket");
   private temporizadorAviso: number | null = null;
 
+  // Filtros Inventario
+  private filtroInvBuscar = document.getElementById(
+    "filtro-inv-buscar"
+  ) as HTMLInputElement | null;
+  private filtroInvTipo = document.getElementById(
+    "filtro-inv-tipo"
+  ) as HTMLSelectElement | null;
+  private filtroInvFiscal = document.getElementById(
+    "filtro-inv-fiscal"
+  ) as HTMLSelectElement | null;
+  private filtroInvStock = document.getElementById(
+    "filtro-inv-stock"
+  ) as HTMLSelectElement | null;
+  private btnLimpiarFiltrosInv = document.getElementById(
+    "btn-limpiar-filtros-inv"
+  );
+
+  // Filtros Historial
+  private filtroHistBuscar = document.getElementById(
+    "filtro-hist-buscar"
+  ) as HTMLInputElement | null;
+  private filtroHistTipo = document.getElementById(
+    "filtro-hist-tipo"
+  ) as HTMLSelectElement | null;
+  private filtroHistFecha = document.getElementById(
+    "filtro-hist-fecha"
+  ) as HTMLInputElement | null;
+  private btnLimpiarFiltrosHist = document.getElementById(
+    "btn-limpiar-filtros-hist"
+  );
+
+  // Modal de confirmación
+  private modalConfirmar = document.getElementById("modal-confirmar");
+  private tituloConfirmar = document.getElementById("titulo-modal-confirmar");
+  private textoConfirmar = document.getElementById("texto-modal-confirmar");
+  private btnCancelarConfirmar = document.getElementById(
+    "btn-cancelar-confirmar"
+  );
+  private btnAceptarConfirmar = document.getElementById(
+    "btn-aceptar-confirmar"
+  );
+  private callbackConfirmacion: (() => void) | null = null;
+
   constructor() {
     this.registrarNavegacion();
     this.registrarComportamientoFormularioTicket();
+    this.registrarModalConfirmacion();
   }
 
   private registrarNavegacion(): void {
@@ -63,6 +115,34 @@ export class vInventario implements iInventario {
     );
     this.btnCerrarNotificacion?.addEventListener("click", () => {
       if (this.notificacion) this.notificacion.hidden = true;
+    });
+  }
+
+  private registrarModalConfirmacion(): void {
+    this.btnCancelarConfirmar?.addEventListener("click", () =>
+      this.cerrarConfirmacion()
+    );
+
+    this.btnAceptarConfirmar?.addEventListener("click", () => {
+      const accion = this.callbackConfirmacion;
+      this.cerrarConfirmacion();
+      if (accion) accion();
+    });
+
+    this.modalConfirmar?.addEventListener("click", (e: MouseEvent) => {
+      if (e.target === this.modalConfirmar) {
+        this.cerrarConfirmacion();
+      }
+    });
+
+    document.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (
+        e.key === "Escape" &&
+        this.modalConfirmar &&
+        !this.modalConfirmar.hidden
+      ) {
+        this.cerrarConfirmacion();
+      }
     });
   }
 
@@ -144,6 +224,23 @@ export class vInventario implements iInventario {
     };
   }
 
+  obtenerFiltrosInventario(): iFiltrosInventario {
+    return {
+      texto: this.filtroInvBuscar?.value ?? "",
+      tipo: (this.filtroInvTipo?.value ?? "todos") as FiltroTipoProducto,
+      fiscal: (this.filtroInvFiscal?.value ?? "todos") as FiltroFiscal,
+      stock: (this.filtroInvStock?.value ?? "todos") as FiltroStock,
+    };
+  }
+
+  obtenerFiltrosHistorial(): iFiltrosHistorial {
+    return {
+      texto: this.filtroHistBuscar?.value ?? "",
+      tipo: (this.filtroHistTipo?.value ?? "todos") as FiltroTipoTransaccion,
+      fecha: this.filtroHistFecha?.value ?? "",
+    };
+  }
+
   mostrarPantalla(pantalla: PantallaApp): void {
     const pantallas: Record<PantallaApp, HTMLElement | null> = {
       panel: this.pantallaPanel,
@@ -205,29 +302,47 @@ export class vInventario implements iInventario {
   }
 
   renderizarTabla(
-    productos: mProducto[],
+    productosVisibles: mProducto[],
+    totalCatalogo: number,
     tasaBCV: number,
     valorTotalUSD: number
   ): void {
     const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
+    const lblResultados = document.getElementById("lbl-inv-resultados");
     if (!cuerpoTabla) return;
 
-    if (productos.length === 0) {
+    if (lblResultados) {
+      lblResultados.textContent =
+        totalCatalogo === 0
+          ? ""
+          : `Mostrando ${productosVisibles.length} de ${totalCatalogo} artículos`;
+    }
+
+    if (totalCatalogo === 0) {
       cuerpoTabla.innerHTML = `
         <tr>
-          <td colspan="6" class="celda-vacia">
+          <td colspan="7" class="celda-vacia">
             No hay artículos registrados. Pulsa "Nuevo Producto" para cargar tu inventario.
           </td>
         </tr>
       `;
+    } else if (productosVisibles.length === 0) {
+      cuerpoTabla.innerHTML = `
+        <tr>
+          <td colspan="7" class="celda-vacia">
+            Ningún artículo coincide con los filtros seleccionados.
+          </td>
+        </tr>
+      `;
     } else {
-      cuerpoTabla.innerHTML = productos
+      cuerpoTabla.innerHTML = productosVisibles
         .map((prod) => {
           const precioBs = prod.calcPrecioBs(tasaBCV);
           const totalFilaUSD = prod.calcValorStockUSD();
           const claseBadgeStock = prod.tieneStockBajo()
             ? "badge-neutro badge-solido"
             : "badge-neutro";
+          const codigoEsc = this.escaparHtml(prod.codigo);
 
           return `
             <tr>
@@ -244,6 +359,16 @@ export class vInventario implements iInventario {
               <td class="celda-numero">$${prod.precioUSD.toFixed(2)} / ${prod.unidadMedida()}</td>
               <td class="celda-numero">Bs ${precioBs.toFixed(2)}</td>
               <td class="celda-numero"><strong>$${totalFilaUSD.toFixed(2)}</strong></td>
+              <td class="celda-numero">
+                <div class="acciones-fila">
+                  <button type="button" class="btn btn-texto" data-editar-codigo="${codigoEsc}">
+                    Editar
+                  </button>
+                  <button type="button" class="btn btn-texto" data-eliminar-codigo="${codigoEsc}">
+                    Eliminar
+                  </button>
+                </div>
+              </td>
             </tr>
           `;
         })
@@ -253,7 +378,7 @@ export class vInventario implements iInventario {
     const lblTipos = document.getElementById("lbl-inv-tipos");
     const lblActivos = document.getElementById("lbl-inv-activos");
 
-    if (lblTipos) lblTipos.textContent = String(productos.length);
+    if (lblTipos) lblTipos.textContent = String(totalCatalogo);
     if (lblActivos) lblActivos.textContent = `$${valorTotalUSD.toFixed(2)}`;
   }
 
@@ -353,11 +478,22 @@ export class vInventario implements iInventario {
     }
   }
 
-  renderizarHistorial(historial: mTransaccion[]): void {
+  renderizarHistorial(
+    historialVisible: mTransaccion[],
+    totalHistorial: number
+  ): void {
     const cuerpoHistorial = document.getElementById("cuerpo-tabla-historial");
+    const lblResultados = document.getElementById("lbl-hist-resultados");
     if (!cuerpoHistorial) return;
 
-    if (historial.length === 0) {
+    if (lblResultados) {
+      lblResultados.textContent =
+        totalHistorial === 0
+          ? ""
+          : `Mostrando ${historialVisible.length} de ${totalHistorial} movimientos`;
+    }
+
+    if (totalHistorial === 0) {
       cuerpoHistorial.innerHTML = `
         <tr>
           <td colspan="6" class="celda-vacia">
@@ -368,9 +504,20 @@ export class vInventario implements iInventario {
       return;
     }
 
+    if (historialVisible.length === 0) {
+      cuerpoHistorial.innerHTML = `
+        <tr>
+          <td colspan="6" class="celda-vacia">
+            Ninguna transacción coincide con los filtros aplicados.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
     const filas: string[] = [];
-    for (let i = historial.length - 1; i >= 0; i--) {
-      const tx = historial[i];
+    for (let i = historialVisible.length - 1; i >= 0; i--) {
+      const tx = historialVisible[i];
       const claseBadge =
         tx.tipo() === "venta" ? "badge-neutro badge-solido" : "badge-neutro";
 
@@ -497,6 +644,23 @@ export class vInventario implements iInventario {
     }, 5000);
   }
 
+  abrirConfirmacion(
+    titulo: string,
+    mensaje: string,
+    alConfirmar: () => void
+  ): void {
+    this.callbackConfirmacion = alConfirmar;
+    if (this.tituloConfirmar) this.tituloConfirmar.textContent = titulo;
+    if (this.textoConfirmar) this.textoConfirmar.textContent = mensaje;
+    if (this.modalConfirmar) this.modalConfirmar.hidden = false;
+    this.btnCancelarConfirmar?.focus();
+  }
+
+  cerrarConfirmacion(): void {
+    if (this.modalConfirmar) this.modalConfirmar.hidden = true;
+    this.callbackConfirmacion = null;
+  }
+
   onAgregarAlTicket(callback: (datos: iDatosAgregarTicket) => void): void {
     this.btnAgregarAlTicket?.addEventListener("click", () => {
       const selectProducto = document.getElementById(
@@ -535,6 +699,58 @@ export class vInventario implements iInventario {
       if (!Number.isNaN(indice)) {
         callback(indice);
       }
+    });
+  }
+
+  onEditarProducto(callback: (codigo: string) => void): void {
+    const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
+    cuerpoTabla?.addEventListener("click", (e: MouseEvent) => {
+      const objetivo = e.target as HTMLElement | null;
+      const boton = objetivo?.closest<HTMLButtonElement>(
+        "[data-editar-codigo]"
+      );
+      if (!boton?.dataset.editarCodigo) return;
+      callback(boton.dataset.editarCodigo);
+    });
+  }
+
+  onSolicitarEliminarProducto(callback: (codigo: string) => void): void {
+    const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
+    cuerpoTabla?.addEventListener("click", (e: MouseEvent) => {
+      const objetivo = e.target as HTMLElement | null;
+      const boton = objetivo?.closest<HTMLButtonElement>(
+        "[data-eliminar-codigo]"
+      );
+      if (!boton?.dataset.eliminarCodigo) return;
+      callback(boton.dataset.eliminarCodigo);
+    });
+  }
+
+  onCambiarFiltrosInventario(callback: () => void): void {
+    this.filtroInvBuscar?.addEventListener("input", callback);
+    this.filtroInvTipo?.addEventListener("change", callback);
+    this.filtroInvFiscal?.addEventListener("change", callback);
+    this.filtroInvStock?.addEventListener("change", callback);
+
+    this.btnLimpiarFiltrosInv?.addEventListener("click", () => {
+      if (this.filtroInvBuscar) this.filtroInvBuscar.value = "";
+      if (this.filtroInvTipo) this.filtroInvTipo.value = "todos";
+      if (this.filtroInvFiscal) this.filtroInvFiscal.value = "todos";
+      if (this.filtroInvStock) this.filtroInvStock.value = "todos";
+      callback();
+    });
+  }
+
+  onCambiarFiltrosHistorial(callback: () => void): void {
+    this.filtroHistBuscar?.addEventListener("input", callback);
+    this.filtroHistTipo?.addEventListener("change", callback);
+    this.filtroHistFecha?.addEventListener("change", callback);
+
+    this.btnLimpiarFiltrosHist?.addEventListener("click", () => {
+      if (this.filtroHistBuscar) this.filtroHistBuscar.value = "";
+      if (this.filtroHistTipo) this.filtroHistTipo.value = "todos";
+      if (this.filtroHistFecha) this.filtroHistFecha.value = "";
+      callback();
     });
   }
 

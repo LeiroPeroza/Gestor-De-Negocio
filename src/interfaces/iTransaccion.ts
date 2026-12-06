@@ -1,5 +1,6 @@
 export type TipoOperacion = "venta" | "compra";
 export type TipoTransaccion = "venta" | "compra" | "mixta";
+export type FiltroTipoTransaccion = "todos" | TipoTransaccion;
 
 export interface iItemCarrito {
   codigo: string;
@@ -24,6 +25,12 @@ export interface iResumenCarrito {
 export interface iDatosEncabezadoTicket {
   contraparte: string;
   usuario: string;
+  fecha: string;
+}
+
+export interface iFiltrosHistorial {
+  texto: string;
+  tipo: FiltroTipoTransaccion;
   fecha: string;
 }
 

@@ -14,9 +14,17 @@ document.addEventListener("DOMContentLoaded", () => {
     vistaInventario
   );
 
-  new cProducto(modeloInventario, vistaProducto, (mensaje) => {
-    controladorInventario.refrescarVistas();
-    controladorInventario.notificar(mensaje);
+  const controladorProducto = new cProducto(
+    modeloInventario,
+    vistaProducto,
+    (mensaje) => {
+      controladorInventario.refrescarVistas();
+      controladorInventario.notificar(mensaje);
+    }
+  );
+
+  controladorInventario.registrarEditorProducto((codigo) => {
+    controladorProducto.abrirEdicion(codigo);
   });
 
   controladorInventario.iniciar();

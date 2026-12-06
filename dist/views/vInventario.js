@@ -16,9 +16,28 @@ export class vInventario {
     btnCerrarNotificacion = document.getElementById("btn-cerrar-notificacion");
     errorTicket = document.getElementById("error-ticket");
     temporizadorAviso = null;
+    // Filtros Inventario
+    filtroInvBuscar = document.getElementById("filtro-inv-buscar");
+    filtroInvTipo = document.getElementById("filtro-inv-tipo");
+    filtroInvFiscal = document.getElementById("filtro-inv-fiscal");
+    filtroInvStock = document.getElementById("filtro-inv-stock");
+    btnLimpiarFiltrosInv = document.getElementById("btn-limpiar-filtros-inv");
+    // Filtros Historial
+    filtroHistBuscar = document.getElementById("filtro-hist-buscar");
+    filtroHistTipo = document.getElementById("filtro-hist-tipo");
+    filtroHistFecha = document.getElementById("filtro-hist-fecha");
+    btnLimpiarFiltrosHist = document.getElementById("btn-limpiar-filtros-hist");
+    // Modal de confirmación
+    modalConfirmar = document.getElementById("modal-confirmar");
+    tituloConfirmar = document.getElementById("titulo-modal-confirmar");
+    textoConfirmar = document.getElementById("texto-modal-confirmar");
+    btnCancelarConfirmar = document.getElementById("btn-cancelar-confirmar");
+    btnAceptarConfirmar = document.getElementById("btn-aceptar-confirmar");
+    callbackConfirmacion = null;
     constructor() {
         this.registrarNavegacion();
         this.registrarComportamientoFormularioTicket();
+        this.registrarModalConfirmacion();
     }
     registrarNavegacion() {
         const manejarClick = (e, pantalla) => {
@@ -32,6 +51,27 @@ export class vInventario {
         this.btnCerrarNotificacion?.addEventListener("click", () => {
             if (this.notificacion)
                 this.notificacion.hidden = true;
+        });
+    }
+    registrarModalConfirmacion() {
+        this.btnCancelarConfirmar?.addEventListener("click", () => this.cerrarConfirmacion());
+        this.btnAceptarConfirmar?.addEventListener("click", () => {
+            const accion = this.callbackConfirmacion;
+            this.cerrarConfirmacion();
+            if (accion)
+                accion();
+        });
+        this.modalConfirmar?.addEventListener("click", (e) => {
+            if (e.target === this.modalConfirmar) {
+                this.cerrarConfirmacion();
+            }
+        });
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" &&
+                this.modalConfirmar &&
+                !this.modalConfirmar.hidden) {
+                this.cerrarConfirmacion();
+            }
         });
     }
     registrarComportamientoFormularioTicket() {
@@ -93,6 +133,21 @@ export class vInventario {
             fecha: campoFecha?.value || new Date().toISOString().slice(0, 10),
         };
     }
+    obtenerFiltrosInventario() {
+        return {
+            texto: this.filtroInvBuscar?.value ?? "",
+            tipo: (this.filtroInvTipo?.value ?? "todos"),
+            fiscal: (this.filtroInvFiscal?.value ?? "todos"),
+            stock: (this.filtroInvStock?.value ?? "todos"),
+        };
+    }
+    obtenerFiltrosHistorial() {
+        return {
+            texto: this.filtroHistBuscar?.value ?? "",
+            tipo: (this.filtroHistTipo?.value ?? "todos"),
+            fecha: this.filtroHistFecha?.value ?? "",
+        };
+    }
     mostrarPantalla(pantalla) {
         const pantallas = {
             panel: this.pantallaPanel,
@@ -145,27 +200,44 @@ export class vInventario {
         contenedor.classList.toggle("is-offline", estado === "offline");
         contenedor.setAttribute("aria-busy", String(estado === "cargando"));
     }
-    renderizarTabla(productos, tasaBCV, valorTotalUSD) {
+    renderizarTabla(productosVisibles, totalCatalogo, tasaBCV, valorTotalUSD) {
         const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
+        const lblResultados = document.getElementById("lbl-inv-resultados");
         if (!cuerpoTabla)
             return;
-        if (productos.length === 0) {
+        if (lblResultados) {
+            lblResultados.textContent =
+                totalCatalogo === 0
+                    ? ""
+                    : `Mostrando ${productosVisibles.length} de ${totalCatalogo} artículos`;
+        }
+        if (totalCatalogo === 0) {
             cuerpoTabla.innerHTML = `
         <tr>
-          <td colspan="6" class="celda-vacia">
+          <td colspan="7" class="celda-vacia">
             No hay artículos registrados. Pulsa "Nuevo Producto" para cargar tu inventario.
           </td>
         </tr>
       `;
         }
+        else if (productosVisibles.length === 0) {
+            cuerpoTabla.innerHTML = `
+        <tr>
+          <td colspan="7" class="celda-vacia">
+            Ningún artículo coincide con los filtros seleccionados.
+          </td>
+        </tr>
+      `;
+        }
         else {
-            cuerpoTabla.innerHTML = productos
+            cuerpoTabla.innerHTML = productosVisibles
                 .map((prod) => {
                 const precioBs = prod.calcPrecioBs(tasaBCV);
                 const totalFilaUSD = prod.calcValorStockUSD();
                 const claseBadgeStock = prod.tieneStockBajo()
                     ? "badge-neutro badge-solido"
                     : "badge-neutro";
+                const codigoEsc = this.escaparHtml(prod.codigo);
                 return `
             <tr>
               <td>
@@ -179,6 +251,16 @@ export class vInventario {
               <td class="celda-numero">$${prod.precioUSD.toFixed(2)} / ${prod.unidadMedida()}</td>
               <td class="celda-numero">Bs ${precioBs.toFixed(2)}</td>
               <td class="celda-numero"><strong>$${totalFilaUSD.toFixed(2)}</strong></td>
+              <td class="celda-numero">
+                <div class="acciones-fila">
+                  <button type="button" class="btn btn-texto" data-editar-codigo="${codigoEsc}">
+                    Editar
+                  </button>
+                  <button type="button" class="btn btn-texto" data-eliminar-codigo="${codigoEsc}">
+                    Eliminar
+                  </button>
+                </div>
+              </td>
             </tr>
           `;
             })
@@ -187,7 +269,7 @@ export class vInventario {
         const lblTipos = document.getElementById("lbl-inv-tipos");
         const lblActivos = document.getElementById("lbl-inv-activos");
         if (lblTipos)
-            lblTipos.textContent = String(productos.length);
+            lblTipos.textContent = String(totalCatalogo);
         if (lblActivos)
             lblActivos.textContent = `$${valorTotalUSD.toFixed(2)}`;
     }
@@ -267,11 +349,18 @@ export class vInventario {
             lblTotalFinal.innerHTML = `$${resumen.totalUSD.toFixed(2)}<span class="detalle-secundario">Bs ${totalBs.toFixed(2)}</span>`;
         }
     }
-    renderizarHistorial(historial) {
+    renderizarHistorial(historialVisible, totalHistorial) {
         const cuerpoHistorial = document.getElementById("cuerpo-tabla-historial");
+        const lblResultados = document.getElementById("lbl-hist-resultados");
         if (!cuerpoHistorial)
             return;
-        if (historial.length === 0) {
+        if (lblResultados) {
+            lblResultados.textContent =
+                totalHistorial === 0
+                    ? ""
+                    : `Mostrando ${historialVisible.length} de ${totalHistorial} movimientos`;
+        }
+        if (totalHistorial === 0) {
             cuerpoHistorial.innerHTML = `
         <tr>
           <td colspan="6" class="celda-vacia">
@@ -281,9 +370,19 @@ export class vInventario {
       `;
             return;
         }
+        if (historialVisible.length === 0) {
+            cuerpoHistorial.innerHTML = `
+        <tr>
+          <td colspan="6" class="celda-vacia">
+            Ninguna transacción coincide con los filtros aplicados.
+          </td>
+        </tr>
+      `;
+            return;
+        }
         const filas = [];
-        for (let i = historial.length - 1; i >= 0; i--) {
-            const tx = historial[i];
+        for (let i = historialVisible.length - 1; i >= 0; i--) {
+            const tx = historialVisible[i];
             const claseBadge = tx.tipo() === "venta" ? "badge-neutro badge-solido" : "badge-neutro";
             const detalleHtml = tx.detalle.length > 0
                 ? tx.detalle.map((d) => this.escaparHtml(d)).join("<br>")
@@ -389,6 +488,21 @@ export class vInventario {
                 this.notificacion.hidden = true;
         }, 5000);
     }
+    abrirConfirmacion(titulo, mensaje, alConfirmar) {
+        this.callbackConfirmacion = alConfirmar;
+        if (this.tituloConfirmar)
+            this.tituloConfirmar.textContent = titulo;
+        if (this.textoConfirmar)
+            this.textoConfirmar.textContent = mensaje;
+        if (this.modalConfirmar)
+            this.modalConfirmar.hidden = false;
+        this.btnCancelarConfirmar?.focus();
+    }
+    cerrarConfirmacion() {
+        if (this.modalConfirmar)
+            this.modalConfirmar.hidden = true;
+        this.callbackConfirmacion = null;
+    }
     onAgregarAlTicket(callback) {
         this.btnAgregarAlTicket?.addEventListener("click", () => {
             const selectProducto = document.getElementById("select-producto-ticket");
@@ -415,6 +529,57 @@ export class vInventario {
             if (!Number.isNaN(indice)) {
                 callback(indice);
             }
+        });
+    }
+    onEditarProducto(callback) {
+        const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
+        cuerpoTabla?.addEventListener("click", (e) => {
+            const objetivo = e.target;
+            const boton = objetivo?.closest("[data-editar-codigo]");
+            if (!boton?.dataset.editarCodigo)
+                return;
+            callback(boton.dataset.editarCodigo);
+        });
+    }
+    onSolicitarEliminarProducto(callback) {
+        const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
+        cuerpoTabla?.addEventListener("click", (e) => {
+            const objetivo = e.target;
+            const boton = objetivo?.closest("[data-eliminar-codigo]");
+            if (!boton?.dataset.eliminarCodigo)
+                return;
+            callback(boton.dataset.eliminarCodigo);
+        });
+    }
+    onCambiarFiltrosInventario(callback) {
+        this.filtroInvBuscar?.addEventListener("input", callback);
+        this.filtroInvTipo?.addEventListener("change", callback);
+        this.filtroInvFiscal?.addEventListener("change", callback);
+        this.filtroInvStock?.addEventListener("change", callback);
+        this.btnLimpiarFiltrosInv?.addEventListener("click", () => {
+            if (this.filtroInvBuscar)
+                this.filtroInvBuscar.value = "";
+            if (this.filtroInvTipo)
+                this.filtroInvTipo.value = "todos";
+            if (this.filtroInvFiscal)
+                this.filtroInvFiscal.value = "todos";
+            if (this.filtroInvStock)
+                this.filtroInvStock.value = "todos";
+            callback();
+        });
+    }
+    onCambiarFiltrosHistorial(callback) {
+        this.filtroHistBuscar?.addEventListener("input", callback);
+        this.filtroHistTipo?.addEventListener("change", callback);
+        this.filtroHistFecha?.addEventListener("change", callback);
+        this.btnLimpiarFiltrosHist?.addEventListener("click", () => {
+            if (this.filtroHistBuscar)
+                this.filtroHistBuscar.value = "";
+            if (this.filtroHistTipo)
+                this.filtroHistTipo.value = "todos";
+            if (this.filtroHistFecha)
+                this.filtroHistFecha.value = "";
+            callback();
         });
     }
     onProcesarTicket(callback) {
