@@ -1,11 +1,13 @@
 import {
   iDatosProducto,
   iProducto,
+  iProductoSerializado,
   TipoProducto,
 } from "../interfaces/iProducto.js";
 
 export class vProducto implements iProducto {
   private modal = document.getElementById("modal-producto");
+  private tituloModal = document.getElementById("titulo-modal-producto");
   private btnNuevo = document.getElementById("btn-nuevo-producto");
   private btnCerrar = document.getElementById("btn-cerrar-modal");
   private btnGuardar = document.getElementById("btn-guardar-producto");
@@ -32,6 +34,8 @@ export class vProducto implements iProducto {
   private inputExentoIVA = document.getElementById(
     "input-exento-iva"
   ) as HTMLInputElement | null;
+
+  private codigoEdicion: string | null = null;
 
   constructor() {
     this.registrarEventosModal();
@@ -73,8 +77,8 @@ export class vProducto implements iProducto {
 
     if (this.lblCantidad) {
       this.lblCantidad.textContent = esPeso
-        ? "Stock inicial (kg)"
-        : "Cantidad inicial (unidades)";
+        ? "Stock disponible (kg)"
+        : "Stock disponible (unidades)";
     }
 
     if (this.inputCantidad) {
@@ -89,24 +93,66 @@ export class vProducto implements iProducto {
     }
   }
 
-  onGuardar(callback: (datos: iDatosProducto) => void): void {
+  onGuardar(
+    callback: (datos: iDatosProducto, codigoEdicion: string | null) => void
+  ): void {
     this.btnGuardar?.addEventListener("click", () => {
       const tipo: TipoProducto =
         this.selectTipo?.value === "peso" ? "peso" : "unidad";
 
-      callback({
-        nombre: this.inputNombre?.value.trim() ?? "",
-        cantidad: parseFloat(this.inputCantidad?.value ?? ""),
-        precioUSD: parseFloat(this.inputPrecio?.value ?? ""),
-        tipo,
-        esExentoIVA: Boolean(this.inputExentoIVA?.checked),
-        pesoMinimoKg: parseFloat(this.inputPesoMinimo?.value ?? "0.05"),
-      });
+      callback(
+        {
+          nombre: this.inputNombre?.value.trim() ?? "",
+          cantidad: parseFloat(this.inputCantidad?.value ?? ""),
+          precioUSD: parseFloat(this.inputPrecio?.value ?? ""),
+          tipo,
+          esExentoIVA: Boolean(this.inputExentoIVA?.checked),
+          pesoMinimoKg: parseFloat(this.inputPesoMinimo?.value ?? "0.05"),
+        },
+        this.codigoEdicion
+      );
     });
   }
 
   abrir(): void {
+    this.codigoEdicion = null;
+    this.limpiar();
+    if (this.tituloModal) {
+      this.tituloModal.textContent = "Agregar Nuevo Producto";
+    }
+    if (this.btnGuardar) {
+      this.btnGuardar.textContent = "Guardar";
+    }
+    if (this.modal) this.modal.hidden = false;
+    this.inputNombre?.focus();
+  }
+
+  abrirEdicion(producto: iProductoSerializado): void {
+    this.codigoEdicion = producto.codigo;
     this.limpiarError();
+
+    if (this.tituloModal) {
+      this.tituloModal.textContent = "Editar Producto";
+    }
+    if (this.btnGuardar) {
+      this.btnGuardar.textContent = "Guardar cambios";
+    }
+
+    if (this.inputNombre) this.inputNombre.value = producto.nombre;
+    if (this.selectTipo) this.selectTipo.value = producto.tipo;
+    if (this.inputPesoMinimo) {
+      this.inputPesoMinimo.value = String(producto.pesoMinimoKg ?? 0.05);
+    }
+    if (this.inputCantidad) {
+      this.inputCantidad.value = String(producto.cantidad);
+    }
+    if (this.inputPrecio) {
+      this.inputPrecio.value = String(producto.precioUSD);
+    }
+    if (this.inputExentoIVA) {
+      this.inputExentoIVA.checked = producto.esExentoIVA;
+    }
+
     this.actualizarCamposPorTipo();
     if (this.modal) this.modal.hidden = false;
     this.inputNombre?.focus();
@@ -114,6 +160,7 @@ export class vProducto implements iProducto {
 
   cerrar(): void {
     if (this.modal) this.modal.hidden = true;
+    this.codigoEdicion = null;
     this.limpiarError();
   }
 

@@ -7,6 +7,7 @@ import { mInventario } from "../models/mInventario.js";
 export class cInventario {
   private modelo: mInventario;
   private vista: iInventario;
+  private alSolicitarEdicion: ((codigo: string) => void) | null = null;
 
   constructor(modelo: mInventario, vista: iInventario) {
     this.modelo = modelo;
@@ -18,6 +19,18 @@ export class cInventario {
     );
     this.vista.onProcesarTicket(() => this.procesarTicket());
     this.vista.onCancelarTicket(() => this.cancelarTicket());
+    this.vista.onEditarProducto((codigo) => {
+      if (this.alSolicitarEdicion) this.alSolicitarEdicion(codigo);
+    });
+    this.vista.onSolicitarEliminarProducto((codigo) =>
+      this.solicitarEliminacion(codigo)
+    );
+    this.vista.onCambiarFiltrosInventario(() => this.refrescarTablaInventario());
+    this.vista.onCambiarFiltrosHistorial(() => this.refrescarTablaHistorial());
+  }
+
+  registrarEditorProducto(callback: (codigo: string) => void): void {
+    this.alSolicitarEdicion = callback;
   }
 
   iniciar(): void {
@@ -29,25 +42,58 @@ export class cInventario {
     this.vista.mostrarNotificacion(mensaje);
   }
 
-  refrescarVistas(): void {
+  refrescarTablaInventario(): void {
+    const filtros = this.vista.obtenerFiltrosInventario();
+    const filtrados = this.modelo.filtrarProductos(filtros);
+
     this.vista.renderizarTabla(
-      this.modelo.listaProductos,
+      filtrados,
+      this.modelo.listaProductos.length,
       this.modelo.tasaActualBCV,
       this.modelo.calcValorTotalInventario()
     );
+  }
+
+  refrescarTablaHistorial(): void {
+    const filtros = this.vista.obtenerFiltrosHistorial();
+    const filtrados = this.modelo.filtrarHistorial(filtros);
+
+    this.vista.renderizarHistorial(
+      filtrados,
+      this.modelo.historialTransacciones.length
+    );
+  }
+
+  refrescarVistas(): void {
+    this.refrescarTablaInventario();
     this.vista.renderizarSelectProductos(this.modelo.listaProductos);
     this.vista.renderizarCarrito(
       this.modelo.carritoActual,
       this.modelo.calcResumenCarrito(),
       this.modelo.tasaActualBCV
     );
-    this.vista.renderizarHistorial(this.modelo.historialTransacciones);
+    this.refrescarTablaHistorial();
     this.vista.renderizarDashboard(
       this.modelo.calcTotalVentasHistoricasUSD(),
       this.modelo.calcTotalComprasHistoricasUSD(),
       this.modelo.calcTotalArticulos(),
       this.modelo.tasaActualBCV,
       this.modelo.obtenerAlertasStock()
+    );
+  }
+
+  private solicitarEliminacion(codigo: string): void {
+    const producto = this.modelo.buscarProducto(codigo);
+    if (!producto) return;
+
+    this.vista.abrirConfirmacion(
+      "Eliminar artículo",
+      `¿Seguro que deseas eliminar "${producto.nombre}" del catálogo? Las transacciones históricas existentes se conservarán.`,
+      () => {
+        const resultado = this.modelo.eliminarProducto(codigo);
+        this.refrescarVistas();
+        this.vista.mostrarNotificacion(resultado.mensaje);
+      }
     );
   }
 

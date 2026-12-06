@@ -1,6 +1,10 @@
-import { iProductoSerializado } from "../interfaces/iProducto.js";
+import {
+  iFiltrosInventario,
+  iProductoSerializado,
+} from "../interfaces/iProducto.js";
 import {
   iDatosEncabezadoTicket,
+  iFiltrosHistorial,
   iItemCarrito,
   iResumenCarrito,
   iTransaccionSerializada,
@@ -63,13 +67,173 @@ export class mInventario {
     return this._tasaActualBCV;
   }
 
+  private normalizarTexto(texto: string): string {
+    return texto
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  }
+
   agregarProducto(producto: mProducto): void {
     this._listaProductos.push(producto);
     this.guardarProductosEnStorage();
   }
 
+  actualizarProducto(
+    codigo: string,
+    productoActualizado: mProducto
+  ): { ok: boolean; mensaje: string } {
+    const indice = this._listaProductos.findIndex((p) => p.codigo === codigo);
+    if (indice === -1) {
+      return {
+        ok: false,
+        mensaje: "No se encontró el artículo que intentas actualizar.",
+      };
+    }
+
+    this._listaProductos[indice] = productoActualizado;
+    this.sincronizarCarritoConProducto(productoActualizado);
+    this.guardarProductosEnStorage();
+
+    return {
+      ok: true,
+      mensaje: `Artículo "${productoActualizado.nombre}" actualizado correctamente.`,
+    };
+  }
+
+  eliminarProducto(codigo: string): { ok: boolean; mensaje: string } {
+    const enCarrito = this._carritoActual.some(
+      (item) => item.codigo === codigo
+    );
+    if (enCarrito) {
+      return {
+        ok: false,
+        mensaje:
+          "No puedes eliminar este artículo porque está en el ticket activo. Quítalo del ticket primero.",
+      };
+    }
+
+    const indice = this._listaProductos.findIndex((p) => p.codigo === codigo);
+    if (indice === -1) {
+      return {
+        ok: false,
+        mensaje: "No se encontró el artículo seleccionado.",
+      };
+    }
+
+    const [eliminado] = this._listaProductos.splice(indice, 1);
+    this.guardarProductosEnStorage();
+
+    return {
+      ok: true,
+      mensaje: `Artículo "${eliminado.nombre}" eliminado del catálogo.`,
+    };
+  }
+
+  private sincronizarCarritoConProducto(producto: mProducto): void {
+    const carritoDepurado: iItemCarrito[] = [];
+
+    for (const item of this._carritoActual) {
+      if (item.codigo !== producto.codigo) {
+        carritoDepurado.push(item);
+        continue;
+      }
+
+      const cantidadValida = producto.validarCantidad(item.cantidad);
+      const stockValido =
+        item.tipoOperacion === "compra" || item.cantidad <= producto.cantidad;
+
+      if (!cantidadValida || !stockValido) {
+        continue;
+      }
+
+      const subtotalUSD = producto.calcSubtotalUSD(item.cantidad);
+      const ivaUSD = producto.calcIVA(subtotalUSD);
+
+      carritoDepurado.push({
+        ...item,
+        nombre: producto.nombre,
+        precioUSD: producto.precioUSD,
+        unidad: producto.unidadMedida(),
+        esExentoIVA: producto.esExentoIVA,
+        subtotalUSD,
+        ivaUSD,
+        totalUSD: +(subtotalUSD + ivaUSD).toFixed(2),
+      });
+    }
+
+    this._carritoActual = carritoDepurado;
+  }
+
   buscarProducto(codigo: string): mProducto | undefined {
     return this._listaProductos.find((p) => p.codigo === codigo);
+  }
+
+  filtrarProductos(filtros: iFiltrosInventario): mProducto[] {
+    const termino = this.normalizarTexto(filtros.texto);
+
+    return this._listaProductos.filter((prod) => {
+      if (termino) {
+        const nombre = this.normalizarTexto(prod.nombre);
+        const codigo = this.normalizarTexto(prod.codigo);
+        if (!nombre.includes(termino) && !codigo.includes(termino)) {
+          return false;
+        }
+      }
+
+      if (filtros.tipo !== "todos" && prod.tipo() !== filtros.tipo) {
+        return false;
+      }
+
+      if (filtros.fiscal === "exento" && !prod.esExentoIVA) {
+        return false;
+      }
+
+      if (filtros.fiscal === "gravado" && prod.esExentoIVA) {
+        return false;
+      }
+
+      if (filtros.stock === "bajo" && !prod.tieneStockBajo()) {
+        return false;
+      }
+
+      if (filtros.stock === "agotado" && prod.cantidad > 0) {
+        return false;
+      }
+
+      return true;
+    });
+  }
+
+  filtrarHistorial(filtros: iFiltrosHistorial): mTransaccion[] {
+    const termino = this.normalizarTexto(filtros.texto);
+    const fechaFiltro = filtros.fecha.trim();
+
+    return this._historialTransacciones.filter((tx) => {
+      if (filtros.tipo !== "todos" && tx.tipo() !== filtros.tipo) {
+        return false;
+      }
+
+      if (fechaFiltro && tx.fecha !== fechaFiltro) {
+        return false;
+      }
+
+      if (termino) {
+        const ticket = this.normalizarTexto(tx.ticket);
+        const contraparte = this.normalizarTexto(tx.contraparte);
+        const detalle = this.normalizarTexto(tx.detalle.join(" "));
+        if (
+          !ticket.includes(termino) &&
+          !contraparte.includes(termino) &&
+          !detalle.includes(termino)
+        ) {
+          return false;
+        }
+      }
+
+      return true;
+    });
   }
 
   calcValorTotalInventario(): number {
@@ -88,7 +252,6 @@ export class mInventario {
     return +total.toFixed(2);
   }
 
-  // Polimorfismo puro: cada subclase de mTransaccion sabe su impacto
   calcTotalVentasHistoricasUSD(): number {
     let total = 0;
     for (const tx of this._historialTransacciones) {
@@ -219,11 +382,11 @@ export class mInventario {
     if (this._carritoActual.length === 0) {
       return {
         ok: false,
-        mensaje: "Agrega al menos un artículo a la lista antes de procesar el ticket.",
+        mensaje:
+          "Agrega al menos un artículo a la lista antes de procesar el ticket.",
       };
     }
 
-    // 1. Validar stock acumulado de ventas
     const ventasPorCodigo = new Map<string, number>();
     for (const item of this._carritoActual) {
       const producto = this.buscarProducto(item.codigo);
@@ -234,7 +397,8 @@ export class mInventario {
         };
       }
       if (item.tipoOperacion === "venta") {
-        const acumulado = (ventasPorCodigo.get(item.codigo) ?? 0) + item.cantidad;
+        const acumulado =
+          (ventasPorCodigo.get(item.codigo) ?? 0) + item.cantidad;
         ventasPorCodigo.set(item.codigo, acumulado);
         if (acumulado > producto.cantidad) {
           return {
@@ -245,7 +409,6 @@ export class mInventario {
       }
     }
 
-    // 2. Calcular totales separados
     const resumen = this.calcResumenCarrito();
     let totalVentasUSD = 0;
     let totalComprasUSD = 0;
@@ -266,7 +429,9 @@ export class mInventario {
         })`
     );
 
-    const tiposUnicos = new Set(this._carritoActual.map((i) => i.tipoOperacion));
+    const tiposUnicos = new Set(
+      this._carritoActual.map((i) => i.tipoOperacion)
+    );
     const datosBase = {
       ticket: numeroTicket,
       fecha: encabezado.fecha,
@@ -278,7 +443,6 @@ export class mInventario {
       detalle,
     };
 
-    // 3. Instanciar la subclase correspondiente de mTransaccion
     let transaccion: mTransaccion;
     if (tiposUnicos.size === 1 && tiposUnicos.has("venta")) {
       transaccion = new mVenta(datosBase);
@@ -292,7 +456,6 @@ export class mInventario {
       });
     }
 
-    // 4. Despacho polimórfico sobre el inventario
     transaccion.aplicarAlInventario(this._carritoActual, (codigo) =>
       this.buscarProducto(codigo)
     );
@@ -331,7 +494,6 @@ export class mInventario {
       this._tasaActualBCV = +tasaGuardada;
     }
 
-    // Reconstrucción polimórfica de mProducto (retrocompatible)
     try {
       const datosProductos = localStorage.getItem(KEY_PRODUCTOS);
       if (datosProductos) {
@@ -358,7 +520,6 @@ export class mInventario {
       this._listaProductos = [];
     }
 
-    // Reconstrucción polimórfica de mTransaccion (retrocompatible)
     try {
       const datosHistorial = localStorage.getItem(KEY_HISTORIAL);
       if (datosHistorial) {

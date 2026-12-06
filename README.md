@@ -58,3 +58,4 @@ Quería aplicar los conceptos de Programación Orientada a Objetos (clases abstr
 │       ├── cInventario.ts
 │       └── cProducto.ts
 └── dist/
+└── dist/
