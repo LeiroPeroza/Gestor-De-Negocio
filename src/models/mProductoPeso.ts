@@ -1,4 +1,5 @@
 import { iProductoSerializado, TipoProducto } from "../interfaces/iProducto.js";
+import { TipoOperacion } from "../interfaces/iTransaccion.js";
 import { mProducto } from "./mProducto.js";
 
 export class mProductoPeso extends mProducto {
@@ -8,18 +9,27 @@ export class mProductoPeso extends mProducto {
     codigo,
     nombre,
     cantidad,
-    precioUSD,
+    precioCompraUSD,
+    precioVentaUSD,
     esExentoIVA = false,
     pesoMinimoKg = 0.05,
   }: {
     codigo: string;
     nombre: string;
     cantidad: number;
-    precioUSD: number;
+    precioCompraUSD: number;
+    precioVentaUSD: number;
     esExentoIVA?: boolean;
     pesoMinimoKg?: number;
   }) {
-    super({ codigo, nombre, cantidad, precioUSD, esExentoIVA });
+    super({
+      codigo,
+      nombre,
+      cantidad,
+      precioCompraUSD,
+      precioVentaUSD,
+      esExentoIVA,
+    });
     this._pesoMinimoKg = +pesoMinimoKg > 0 ? +pesoMinimoKg : 0.05;
   }
 
@@ -48,8 +58,13 @@ export class mProductoPeso extends mProducto {
     return permitirCero ? cantidad >= 0 : cantidad >= this._pesoMinimoKg;
   }
 
-  calcSubtotalUSD(cantidadOperacion: number): number {
-    return +(this._precioUSD * cantidadOperacion).toFixed(2);
+  calcSubtotalPorOperacionUSD(
+    cantidadOperacion: number,
+    tipoOperacion: TipoOperacion
+  ): number {
+    const precio =
+      tipoOperacion === "compra" ? this._precioCompraUSD : this._precioVentaUSD;
+    return +(precio * cantidadOperacion).toFixed(2);
   }
 
   formatearCantidad(cantidad: number = this._cantidad): string {
@@ -61,7 +76,8 @@ export class mProductoPeso extends mProducto {
       codigo: this._codigo,
       nombre: this._nombre,
       cantidad: this._cantidad,
-      precioUSD: this._precioUSD,
+      precioCompraUSD: this._precioCompraUSD,
+      precioVentaUSD: this._precioVentaUSD,
       tipo: this.tipo(),
       esExentoIVA: this._esExentoIVA,
       pesoMinimoKg: this._pesoMinimoKg,

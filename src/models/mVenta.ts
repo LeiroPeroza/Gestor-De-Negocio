@@ -17,6 +17,7 @@ export class mVenta extends mTransaccion {
     subtotalUSD,
     ivaUSD,
     totalUSD,
+    gananciaUSD = 0,
     detalle,
   }: {
     ticket: string;
@@ -26,6 +27,7 @@ export class mVenta extends mTransaccion {
     subtotalUSD: number;
     ivaUSD: number;
     totalUSD: number;
+    gananciaUSD?: number;
     detalle: string[];
   }) {
     super({
@@ -36,6 +38,7 @@ export class mVenta extends mTransaccion {
       subtotalUSD,
       ivaUSD,
       totalUSD,
+      gananciaUSD,
       detalle,
     });
     this._cliente = this._contraparte;
@@ -61,6 +64,10 @@ export class mVenta extends mTransaccion {
     return 0;
   }
 
+  impactoGananciaUSD(): number {
+    return this._gananciaUSD;
+  }
+
   aplicarAlInventario(
     items: iItemCarrito[],
     buscarProducto: (codigo: string) => mProducto | undefined
@@ -82,6 +89,7 @@ export class mVenta extends mTransaccion {
       tipo: this.tipo(),
       subtotalUSD: this._subtotalUSD,
       ivaUSD: this._ivaUSD,
+      gananciaUSD: this._gananciaUSD,
       totalVentasUSD: this._totalUSD,
       totalComprasUSD: 0,
       totalMovimientoUSD: this._totalUSD,

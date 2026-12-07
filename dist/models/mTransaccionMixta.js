@@ -2,7 +2,7 @@ import { mTransaccion } from "./mTransaccion.js";
 export class mTransaccionMixta extends mTransaccion {
     _totalVentasUSD;
     _totalComprasUSD;
-    constructor({ ticket, fecha, contraparte, usuario, subtotalUSD, ivaUSD, totalUSD, totalVentasUSD, totalComprasUSD, detalle, }) {
+    constructor({ ticket, fecha, contraparte, usuario, subtotalUSD, ivaUSD, totalUSD, gananciaUSD = 0, totalVentasUSD, totalComprasUSD, detalle, }) {
         super({
             ticket,
             fecha,
@@ -11,6 +11,7 @@ export class mTransaccionMixta extends mTransaccion {
             subtotalUSD,
             ivaUSD,
             totalUSD,
+            gananciaUSD,
             detalle,
         });
         this._totalVentasUSD = +totalVentasUSD;
@@ -27,6 +28,9 @@ export class mTransaccionMixta extends mTransaccion {
     }
     impactoComprasUSD() {
         return this._totalComprasUSD;
+    }
+    impactoGananciaUSD() {
+        return this._gananciaUSD;
     }
     aplicarAlInventario(items, buscarProducto) {
         for (const item of items) {
@@ -50,6 +54,7 @@ export class mTransaccionMixta extends mTransaccion {
             tipo: this.tipo(),
             subtotalUSD: this._subtotalUSD,
             ivaUSD: this._ivaUSD,
+            gananciaUSD: this._gananciaUSD,
             totalVentasUSD: this._totalVentasUSD,
             totalComprasUSD: this._totalComprasUSD,
             totalMovimientoUSD: this._totalUSD,

@@ -31,7 +31,6 @@ export class cInventario {
     this.vista.onCambiarFiltrosInventario(() => this.refrescarTablaInventario());
     this.vista.onCambiarFiltrosHistorial(() => this.refrescarTablaHistorial());
 
-    // Fase 4: Cierre diario y respaldo polimórficos
     this.vista.onAbrirCierreDiario((fecha) => {
       const cierre = this.modelo.generarCierreDiario(fecha);
       this.vista.abrirCierreDiario(cierre);
@@ -68,7 +67,8 @@ export class cInventario {
       filtrados,
       this.modelo.listaProductos.length,
       this.modelo.tasaActualBCV,
-      this.modelo.calcValorTotalInventario()
+      this.modelo.calcCapitalInvertidoInventario(),
+      this.modelo.calcValorVentaInventario()
     );
   }
 
@@ -92,15 +92,16 @@ export class cInventario {
     );
     this.refrescarTablaHistorial();
     this.vista.renderizarDashboard(
+      this.modelo.calcGananciaTotalHistoricaUSD(),
       this.modelo.calcTotalVentasHistoricasUSD(),
       this.modelo.calcTotalComprasHistoricasUSD(),
+      this.modelo.calcCapitalInvertidoInventario(),
       this.modelo.calcTotalArticulos(),
       this.modelo.tasaActualBCV,
       this.modelo.obtenerAlertasStock()
     );
   }
 
-  // Polimorfismo puro: recibe cualquier subclase de mExportador
   private ejecutarExportacion(
     exportador: mExportador,
     mensajeExito: string

@@ -14,6 +14,8 @@ export interface iCierreDiario {
   totalComprasUSD: number;
   totalComprasBs: number;
   ivaRecaudadoUSD: number;
+  gananciaBrutaUSD: number;
+  gananciaBrutaBs: number;
   balanceNetoUSD: number;
   balanceNetoBs: number;
   transacciones: mTransaccion[];

@@ -50,7 +50,6 @@ export class vInventario implements iInventario {
   private errorTicket = document.getElementById("error-ticket");
   private temporizadorAviso: number | null = null;
 
-  // Filtros Inventario
   private filtroInvBuscar = document.getElementById(
     "filtro-inv-buscar"
   ) as HTMLInputElement | null;
@@ -67,7 +66,6 @@ export class vInventario implements iInventario {
     "btn-limpiar-filtros-inv"
   );
 
-  // Filtros Historial
   private filtroHistBuscar = document.getElementById(
     "filtro-hist-buscar"
   ) as HTMLInputElement | null;
@@ -81,7 +79,6 @@ export class vInventario implements iInventario {
     "btn-limpiar-filtros-hist"
   );
 
-  // Modal de confirmación
   private modalConfirmar = document.getElementById("modal-confirmar");
   private tituloConfirmar = document.getElementById("titulo-modal-confirmar");
   private textoConfirmar = document.getElementById("texto-modal-confirmar");
@@ -93,7 +90,6 @@ export class vInventario implements iInventario {
   );
   private callbackConfirmacion: (() => void) | null = null;
 
-  // Modal Cierre Diario y Respaldo (Fase 4)
   private modalCierre = document.getElementById("modal-cierre-diario");
   private inputFechaCierre = document.getElementById(
     "input-fecha-cierre"
@@ -131,6 +127,11 @@ export class vInventario implements iInventario {
     const mes = String(hoy.getMonth() + 1).padStart(2, "0");
     const dia = String(hoy.getDate()).padStart(2, "0");
     return `${anio}-${mes}-${dia}`;
+  }
+
+  private formatearUSD(valor: number): string {
+    const signo = valor < 0 ? "-" : "";
+    return `${signo}$${Math.abs(valor).toFixed(2)}`;
   }
 
   private registrarNavegacion(): void {
@@ -360,7 +361,8 @@ export class vInventario implements iInventario {
     productosVisibles: mProducto[],
     totalCatalogo: number,
     tasaBCV: number,
-    valorTotalUSD: number
+    capitalInvertidoUSD: number,
+    valorVentaUSD: number
   ): void {
     const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
     const lblResultados = document.getElementById("lbl-inv-resultados");
@@ -376,7 +378,7 @@ export class vInventario implements iInventario {
     if (totalCatalogo === 0) {
       cuerpoTabla.innerHTML = `
         <tr>
-          <td colspan="7" class="celda-vacia">
+          <td colspan="8" class="celda-vacia">
             No hay artículos registrados. Pulsa "Nuevo Producto" para cargar tu inventario.
           </td>
         </tr>
@@ -384,7 +386,7 @@ export class vInventario implements iInventario {
     } else if (productosVisibles.length === 0) {
       cuerpoTabla.innerHTML = `
         <tr>
-          <td colspan="7" class="celda-vacia">
+          <td colspan="8" class="celda-vacia">
             Ningún artículo coincide con los filtros seleccionados.
           </td>
         </tr>
@@ -392,27 +394,48 @@ export class vInventario implements iInventario {
     } else {
       cuerpoTabla.innerHTML = productosVisibles
         .map((prod) => {
-          const precioBs = prod.calcPrecioBs(tasaBCV);
-          const totalFilaUSD = prod.calcValorStockUSD();
+          const ventaBs = prod.calcPrecioVentaBs(tasaBCV);
+          const gananciaUnit = prod.calcGananciaUnitariaUSD();
+          const porcentaje = prod.calcPorcentajeGanancia();
+          const costoStock = prod.calcCostoStockUSD();
           const claseBadgeStock = prod.tieneStockBajo()
             ? "badge-neutro badge-solido"
             : "badge-neutro";
           const codigoEsc = this.escaparHtml(prod.codigo);
+          const etiquetaMargen =
+            prod.precioCompraUSD > 0
+              ? `+${porcentaje.toFixed(1)}%`
+              : "Sin costo";
 
           return `
             <tr>
               <td>
                 <strong>${this.escaparHtml(prod.nombre)}</strong>
-                <span class="detalle-secundario">${prod.tipo() === "peso" ? "Granel (kg)" : "Unidad"
-            }</span>
+                <span class="detalle-secundario">${
+                  prod.tipo() === "peso" ? "Granel (kg)" : "Unidad"
+                }</span>
               </td>
               <td><span class="badge-neutro">${prod.etiquetaFiscal()}</span></td>
               <td class="celda-numero">
                 <span class="${claseBadgeStock}">${prod.formatearCantidad()}</span>
               </td>
-              <td class="celda-numero">$${prod.precioUSD.toFixed(2)} / ${prod.unidadMedida()}</td>
-              <td class="celda-numero">Bs ${precioBs.toFixed(2)}</td>
-              <td class="celda-numero"><strong>$${totalFilaUSD.toFixed(2)}</strong></td>
+              <td class="celda-numero">
+                $${prod.precioCompraUSD.toFixed(2)} / ${prod.unidadMedida()}
+              </td>
+              <td class="celda-numero">
+                <strong>$${prod.precioVentaUSD.toFixed(2)} / ${prod.unidadMedida()}</strong>
+                <span class="detalle-secundario">Bs ${ventaBs.toFixed(2)}</span>
+              </td>
+              <td class="celda-numero">
+                <strong>${this.formatearUSD(gananciaUnit)}</strong>
+                <span class="detalle-secundario">${etiquetaMargen}</span>
+              </td>
+              <td class="celda-numero">
+                <strong>$${costoStock.toFixed(2)}</strong>
+                <span class="detalle-secundario">Venta: $${prod
+                  .calcValorVentaStockUSD()
+                  .toFixed(2)}</span>
+              </td>
               <td class="celda-numero">
                 <div class="acciones-fila">
                   <button type="button" class="btn btn-texto" data-editar-codigo="${codigoEsc}">
@@ -430,10 +453,12 @@ export class vInventario implements iInventario {
     }
 
     const lblTipos = document.getElementById("lbl-inv-tipos");
+    const lblCosto = document.getElementById("lbl-inv-costo");
     const lblActivos = document.getElementById("lbl-inv-activos");
 
     if (lblTipos) lblTipos.textContent = String(totalCatalogo);
-    if (lblActivos) lblActivos.textContent = `$${valorTotalUSD.toFixed(2)}`;
+    if (lblCosto) lblCosto.textContent = `$${capitalInvertidoUSD.toFixed(2)}`;
+    if (lblActivos) lblActivos.textContent = `$${valorVentaUSD.toFixed(2)}`;
   }
 
   renderizarSelectProductos(productos: mProducto[]): void {
@@ -454,7 +479,9 @@ export class vInventario implements iInventario {
         prod.cantidad > 0
           ? `Stock: ${prod.formatearCantidad()}`
           : "AGOTADO (solo compra)";
-      opcion.text = `${prod.nombre} (${etiquetaStock}) — $${prod.precioUSD.toFixed(
+      opcion.text = `${prod.nombre} (${etiquetaStock}) — Costo: $${prod.precioCompraUSD.toFixed(
+        2
+      )} | Venta: $${prod.precioVentaUSD.toFixed(
         2
       )}/${prod.unidadMedida()} [${prod.etiquetaFiscal()}]`;
       selectProducto.appendChild(opcion);
@@ -481,6 +508,8 @@ export class vInventario implements iInventario {
       cuerpoTicket.innerHTML = carrito
         .map((item, indice) => {
           const tipoTexto = item.tipoOperacion === "venta" ? "VENTA" : "COMPRA";
+          const etiquetaPrecio =
+            item.tipoOperacion === "compra" ? "Costo" : "Público";
           const claseTipo =
             item.tipoOperacion === "venta"
               ? "badge-neutro badge-solido"
@@ -490,12 +519,16 @@ export class vInventario implements iInventario {
             <tr>
               <td>
                 <strong>${this.escaparHtml(item.nombre)}</strong>
-                <span class="detalle-secundario">${item.esExentoIVA ? "Exento" : "IVA 16%"
-            }</span>
+                <span class="detalle-secundario">${
+                  item.esExentoIVA ? "Exento" : "IVA 16%"
+                }</span>
               </td>
               <td><span class="${claseTipo}">${tipoTexto}</span></td>
               <td class="celda-numero">${item.cantidad} ${item.unidad}</td>
-              <td class="celda-numero">$${item.precioUSD.toFixed(2)}</td>
+              <td class="celda-numero">
+                $${item.precioUSD.toFixed(2)}
+                <span class="detalle-secundario">${etiquetaPrecio}</span>
+              </td>
               <td class="celda-numero">$${item.ivaUSD.toFixed(2)}</td>
               <td class="celda-numero"><strong>$${item.totalUSD.toFixed(2)}</strong></td>
               <td class="celda-numero">
@@ -513,6 +546,7 @@ export class vInventario implements iInventario {
     const lblTotalArticulos = document.getElementById("lbl-total-articulos");
     const lblSubtotalUsd = document.getElementById("lbl-subtotal-usd");
     const lblIvaUsd = document.getElementById("lbl-iva-usd");
+    const lblGananciaTicket = document.getElementById("lbl-ganancia-ticket");
     const lblTotalFinal = document.getElementById("lbl-total-final");
 
     if (lblTotalArticulos) {
@@ -523,6 +557,9 @@ export class vInventario implements iInventario {
     }
     if (lblIvaUsd) {
       lblIvaUsd.textContent = `$${resumen.ivaUSD.toFixed(2)}`;
+    }
+    if (lblGananciaTicket) {
+      lblGananciaTicket.textContent = this.formatearUSD(resumen.gananciaUSD);
     }
     if (lblTotalFinal) {
       lblTotalFinal.innerHTML = `$${resumen.totalUSD.toFixed(
@@ -549,7 +586,7 @@ export class vInventario implements iInventario {
     if (totalHistorial === 0) {
       cuerpoHistorial.innerHTML = `
         <tr>
-          <td colspan="6" class="celda-vacia">
+          <td colspan="7" class="celda-vacia">
             No hay transacciones registradas todavía.
           </td>
         </tr>
@@ -560,7 +597,7 @@ export class vInventario implements iInventario {
     if (historialVisible.length === 0) {
       cuerpoHistorial.innerHTML = `
         <tr>
-          <td colspan="6" class="celda-vacia">
+          <td colspan="7" class="celda-vacia">
             Ninguna transacción coincide con los filtros aplicados.
           </td>
         </tr>
@@ -573,6 +610,7 @@ export class vInventario implements iInventario {
       const tx = historialVisible[i];
       const claseBadge =
         tx.tipo() === "venta" ? "badge-neutro badge-solido" : "badge-neutro";
+      const gananciaTx = tx.impactoGananciaUSD();
 
       const detalleHtml =
         tx.detalle.length > 0
@@ -592,6 +630,7 @@ export class vInventario implements iInventario {
             <span class="detalle-secundario">${detalleHtml}</span>
           </td>
           <td class="celda-numero">$${tx.ivaUSD.toFixed(2)}</td>
+          <td class="celda-numero">${this.formatearUSD(gananciaTx)}</td>
           <td class="celda-numero"><strong>$${tx.totalUSD.toFixed(2)}</strong></td>
         </tr>
       `);
@@ -601,23 +640,39 @@ export class vInventario implements iInventario {
   }
 
   renderizarDashboard(
+    gananciaTotalUSD: number,
     totalVentasUSD: number,
     totalComprasUSD: number,
+    capitalInvertidoUSD: number,
     totalStock: number,
     tasaBCV: number,
     alertas: mProducto[]
   ): void {
+    const dashGanancia = document.getElementById("dash-ganancia");
+    const dashGananciaBs = document.getElementById("dash-ganancia-bs");
     const dashVentas = document.getElementById("dash-ventas");
     const dashVentasBs = document.getElementById("dash-ventas-bs");
+    const dashCapital = document.getElementById("dash-capital");
     const dashCompras = document.getElementById("dash-compras");
     const dashStock = document.getElementById("dash-stock");
     const dashAlertas = document.getElementById("dash-alertas");
 
+    if (dashGanancia) {
+      dashGanancia.textContent = this.formatearUSD(gananciaTotalUSD);
+    }
+    if (dashGananciaBs) {
+      dashGananciaBs.textContent = `Equivalente: Bs ${(
+        gananciaTotalUSD * tasaBCV
+      ).toFixed(2)} (sin IVA)`;
+    }
     if (dashVentas) dashVentas.textContent = `$${totalVentasUSD.toFixed(2)}`;
     if (dashVentasBs) {
       dashVentasBs.textContent = `Equivalente: Bs ${(
         totalVentasUSD * tasaBCV
       ).toFixed(2)}`;
+    }
+    if (dashCapital) {
+      dashCapital.textContent = `$${capitalInvertidoUSD.toFixed(2)}`;
     }
     if (dashCompras) dashCompras.textContent = `$${totalComprasUSD.toFixed(2)}`;
     if (dashStock) dashStock.textContent = String(totalStock);
@@ -653,6 +708,8 @@ export class vInventario implements iInventario {
     const ticketsEl = document.getElementById("cierre-tickets");
     const ventasUsdEl = document.getElementById("cierre-ventas-usd");
     const ventasBsEl = document.getElementById("cierre-ventas-bs");
+    const gananciaUsdEl = document.getElementById("cierre-ganancia-usd");
+    const gananciaBsEl = document.getElementById("cierre-ganancia-bs");
     const ivaEl = document.getElementById("cierre-iva-usd");
     const comprasEl = document.getElementById("cierre-compras-usd");
     const balanceUsdEl = document.getElementById("cierre-balance-usd");
@@ -673,15 +730,20 @@ export class vInventario implements iInventario {
         2
       )}`;
     }
+    if (gananciaUsdEl) {
+      gananciaUsdEl.textContent = this.formatearUSD(cierre.gananciaBrutaUSD);
+    }
+    if (gananciaBsEl) {
+      gananciaBsEl.textContent = `Equivalente: Bs ${cierre.gananciaBrutaBs.toFixed(
+        2
+      )}`;
+    }
     if (ivaEl) ivaEl.textContent = `$${cierre.ivaRecaudadoUSD.toFixed(2)}`;
     if (comprasEl) {
       comprasEl.textContent = `$${cierre.totalComprasUSD.toFixed(2)}`;
     }
     if (balanceUsdEl) {
-      const signo = cierre.balanceNetoUSD < 0 ? "-" : "";
-      balanceUsdEl.textContent = `${signo}$${Math.abs(
-        cierre.balanceNetoUSD
-      ).toFixed(2)}`;
+      balanceUsdEl.textContent = this.formatearUSD(cierre.balanceNetoUSD);
     }
     if (balanceBsEl) {
       balanceBsEl.textContent = `Equivalente: Bs ${cierre.balanceNetoBs.toFixed(
@@ -694,10 +756,10 @@ export class vInventario implements iInventario {
     if (cierre.transacciones.length === 0) {
       cuerpoCierre.innerHTML = `
         <tr>
-          <td colspan="4" class="celda-vacia">
+          <td colspan="5" class="celda-vacia">
             No se registraron movimientos en la fecha ${this.escaparHtml(
-        cierre.fecha
-      )}.
+              cierre.fecha
+            )}.
           </td>
         </tr>
       `;
@@ -713,6 +775,9 @@ export class vInventario implements iInventario {
             <td><strong>${this.escaparHtml(tx.ticket)}</strong></td>
             <td><span class="${claseBadge}">${tx.etiquetaTipo()}</span></td>
             <td>${this.escaparHtml(tx.contraparte)}</td>
+            <td class="celda-numero">${this.formatearUSD(
+              tx.impactoGananciaUSD()
+            )}</td>
             <td class="celda-numero"><strong>$${tx.totalUSD.toFixed(2)}</strong></td>
           </tr>
         `;

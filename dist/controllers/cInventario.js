@@ -18,7 +18,6 @@ export class cInventario {
         this.vista.onSolicitarEliminarProducto((codigo) => this.solicitarEliminacion(codigo));
         this.vista.onCambiarFiltrosInventario(() => this.refrescarTablaInventario());
         this.vista.onCambiarFiltrosHistorial(() => this.refrescarTablaHistorial());
-        // Fase 4: Cierre diario y respaldo polimórficos
         this.vista.onAbrirCierreDiario((fecha) => {
             const cierre = this.modelo.generarCierreDiario(fecha);
             this.vista.abrirCierreDiario(cierre);
@@ -44,7 +43,7 @@ export class cInventario {
     refrescarTablaInventario() {
         const filtros = this.vista.obtenerFiltrosInventario();
         const filtrados = this.modelo.filtrarProductos(filtros);
-        this.vista.renderizarTabla(filtrados, this.modelo.listaProductos.length, this.modelo.tasaActualBCV, this.modelo.calcValorTotalInventario());
+        this.vista.renderizarTabla(filtrados, this.modelo.listaProductos.length, this.modelo.tasaActualBCV, this.modelo.calcCapitalInvertidoInventario(), this.modelo.calcValorVentaInventario());
     }
     refrescarTablaHistorial() {
         const filtros = this.vista.obtenerFiltrosHistorial();
@@ -56,9 +55,8 @@ export class cInventario {
         this.vista.renderizarSelectProductos(this.modelo.listaProductos);
         this.vista.renderizarCarrito(this.modelo.carritoActual, this.modelo.calcResumenCarrito(), this.modelo.tasaActualBCV);
         this.refrescarTablaHistorial();
-        this.vista.renderizarDashboard(this.modelo.calcTotalVentasHistoricasUSD(), this.modelo.calcTotalComprasHistoricasUSD(), this.modelo.calcTotalArticulos(), this.modelo.tasaActualBCV, this.modelo.obtenerAlertasStock());
+        this.vista.renderizarDashboard(this.modelo.calcGananciaTotalHistoricaUSD(), this.modelo.calcTotalVentasHistoricasUSD(), this.modelo.calcTotalComprasHistoricasUSD(), this.modelo.calcCapitalInvertidoInventario(), this.modelo.calcTotalArticulos(), this.modelo.tasaActualBCV, this.modelo.obtenerAlertasStock());
     }
-    // Polimorfismo puro: recibe cualquier subclase de mExportador
     ejecutarExportacion(exportador, mensajeExito) {
         const archivo = exportador.generarArchivo();
         this.vista.descargarArchivo(archivo);

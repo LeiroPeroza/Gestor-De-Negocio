@@ -42,8 +42,17 @@ export class cProducto {
       return;
     }
 
-    if (Number.isNaN(datos.precioUSD) || datos.precioUSD <= 0) {
-      this.vista.mostrarError("El precio en USD debe ser mayor a cero.");
+    if (Number.isNaN(datos.precioCompraUSD) || datos.precioCompraUSD < 0) {
+      this.vista.mostrarError(
+        "El precio de compra (costo) debe ser un número mayor o igual a 0."
+      );
+      return;
+    }
+
+    if (Number.isNaN(datos.precioVentaUSD) || datos.precioVentaUSD <= 0) {
+      this.vista.mostrarError(
+        "El precio de venta en USD debe ser mayor a cero."
+      );
       return;
     }
 
@@ -61,20 +70,22 @@ export class cProducto {
     const producto: mProducto =
       datos.tipo === "peso"
         ? new mProductoPeso({
-          codigo,
-          nombre: datos.nombre,
-          cantidad: datos.cantidad,
-          precioUSD: datos.precioUSD,
-          esExentoIVA: datos.esExentoIVA,
-          pesoMinimoKg: datos.pesoMinimoKg,
-        })
+            codigo,
+            nombre: datos.nombre,
+            cantidad: datos.cantidad,
+            precioCompraUSD: datos.precioCompraUSD,
+            precioVentaUSD: datos.precioVentaUSD,
+            esExentoIVA: datos.esExentoIVA,
+            pesoMinimoKg: datos.pesoMinimoKg,
+          })
         : new mProductoUnidad({
-          codigo,
-          nombre: datos.nombre,
-          cantidad: datos.cantidad,
-          precioUSD: datos.precioUSD,
-          esExentoIVA: datos.esExentoIVA,
-        });
+            codigo,
+            nombre: datos.nombre,
+            cantidad: datos.cantidad,
+            precioCompraUSD: datos.precioCompraUSD,
+            precioVentaUSD: datos.precioVentaUSD,
+            esExentoIVA: datos.esExentoIVA,
+          });
 
     if (!producto.validarCantidad(datos.cantidad, true)) {
       const msg =
@@ -101,7 +112,9 @@ export class cProducto {
     this.vista.limpiar();
     this.vista.cerrar();
     this.alGuardar(
-      `Producto "${producto.nombre}" agregado al inventario (${producto.etiquetaFiscal()}).`
+      `Producto "${producto.nombre}" agregado (Costo $${producto.precioCompraUSD.toFixed(
+        2
+      )} / Venta $${producto.precioVentaUSD.toFixed(2)}).`
     );
   }
 }

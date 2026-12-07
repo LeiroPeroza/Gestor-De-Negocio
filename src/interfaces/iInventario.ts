@@ -30,7 +30,8 @@ export interface iInventario {
     productosVisibles: mProducto[],
     totalCatalogo: number,
     tasaBCV: number,
-    valorTotalUSD: number
+    capitalInvertidoUSD: number,
+    valorVentaUSD: number
   ): void;
   renderizarSelectProductos(productos: mProducto[]): void;
   renderizarCarrito(
@@ -43,8 +44,10 @@ export interface iInventario {
     totalHistorial: number
   ): void;
   renderizarDashboard(
+    gananciaTotalUSD: number,
     totalVentasUSD: number,
     totalComprasUSD: number,
+    capitalInvertidoUSD: number,
     totalStock: number,
     tasaBCV: number,
     alertas: mProducto[]

@@ -6,7 +6,8 @@ export type FiltroStock = "todos" | "bajo" | "agotado";
 export interface iDatosProducto {
   nombre: string;
   cantidad: number;
-  precioUSD: number;
+  precioCompraUSD: number;
+  precioVentaUSD: number;
   tipo: TipoProducto;
   esExentoIVA: boolean;
   pesoMinimoKg: number;
@@ -16,7 +17,8 @@ export interface iProductoSerializado {
   codigo: string;
   nombre: string;
   cantidad: number;
-  precioUSD: number;
+  precioCompraUSD: number;
+  precioVentaUSD: number;
   tipo: TipoProducto;
   esExentoIVA: boolean;
   pesoMinimoKg?: number;

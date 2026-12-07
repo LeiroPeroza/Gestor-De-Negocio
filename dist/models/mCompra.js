@@ -10,6 +10,7 @@ export class mCompra extends mTransaccion {
             subtotalUSD,
             ivaUSD,
             totalUSD,
+            gananciaUSD: 0,
             detalle,
         });
         this._proveedor = this._contraparte;
@@ -29,6 +30,9 @@ export class mCompra extends mTransaccion {
     impactoComprasUSD() {
         return this._totalUSD;
     }
+    impactoGananciaUSD() {
+        return 0;
+    }
     aplicarAlInventario(items, buscarProducto) {
         for (const item of items) {
             const producto = buscarProducto(item.codigo);
@@ -46,6 +50,7 @@ export class mCompra extends mTransaccion {
             tipo: this.tipo(),
             subtotalUSD: this._subtotalUSD,
             ivaUSD: this._ivaUSD,
+            gananciaUSD: 0,
             totalVentasUSD: 0,
             totalComprasUSD: this._totalUSD,
             totalMovimientoUSD: this._totalUSD,

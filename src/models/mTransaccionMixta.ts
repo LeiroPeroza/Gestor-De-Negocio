@@ -18,6 +18,7 @@ export class mTransaccionMixta extends mTransaccion {
     subtotalUSD,
     ivaUSD,
     totalUSD,
+    gananciaUSD = 0,
     totalVentasUSD,
     totalComprasUSD,
     detalle,
@@ -29,6 +30,7 @@ export class mTransaccionMixta extends mTransaccion {
     subtotalUSD: number;
     ivaUSD: number;
     totalUSD: number;
+    gananciaUSD?: number;
     totalVentasUSD: number;
     totalComprasUSD: number;
     detalle: string[];
@@ -41,6 +43,7 @@ export class mTransaccionMixta extends mTransaccion {
       subtotalUSD,
       ivaUSD,
       totalUSD,
+      gananciaUSD,
       detalle,
     });
     this._totalVentasUSD = +totalVentasUSD;
@@ -61,6 +64,10 @@ export class mTransaccionMixta extends mTransaccion {
 
   impactoComprasUSD(): number {
     return this._totalComprasUSD;
+  }
+
+  impactoGananciaUSD(): number {
+    return this._gananciaUSD;
   }
 
   aplicarAlInventario(
@@ -88,6 +95,7 @@ export class mTransaccionMixta extends mTransaccion {
       tipo: this.tipo(),
       subtotalUSD: this._subtotalUSD,
       ivaUSD: this._ivaUSD,
+      gananciaUSD: this._gananciaUSD,
       totalVentasUSD: this._totalVentasUSD,
       totalComprasUSD: this._totalComprasUSD,
       totalMovimientoUSD: this._totalUSD,

@@ -35,7 +35,6 @@ export class mExportadorCierreCSV extends mExportador {
   construirContenido(): string {
     const lineas: string[] = [];
 
-    // Encabezado del cierre
     lineas.push(this.fila(["CIERRE DIARIO DE CAJA"]));
     lineas.push(this.fila(["Fecha", this._cierre.fecha]));
     lineas.push(
@@ -43,7 +42,6 @@ export class mExportadorCierreCSV extends mExportador {
     );
     lineas.push("");
 
-    // Tabla de movimientos del día
     lineas.push(
       this.fila([
         "Ticket",
@@ -53,6 +51,7 @@ export class mExportadorCierreCSV extends mExportador {
         "Tipo",
         "Subtotal USD",
         "IVA USD",
+        "Ganancia USD",
         "Total USD",
         "Total Bs",
         "Detalle",
@@ -70,6 +69,7 @@ export class mExportadorCierreCSV extends mExportador {
           tx.etiquetaTipo(),
           tx.subtotalUSD.toFixed(2),
           tx.ivaUSD.toFixed(2),
+          tx.impactoGananciaUSD().toFixed(2),
           tx.totalUSD.toFixed(2),
           totalBs.toFixed(2),
           tx.detalle.join(" | "),
@@ -89,6 +89,18 @@ export class mExportadorCierreCSV extends mExportador {
       this.fila(["Total Ventas Bs", this._cierre.totalVentasBs.toFixed(2)])
     );
     lineas.push(
+      this.fila([
+        "Ganancia Bruta del Día USD",
+        this._cierre.gananciaBrutaUSD.toFixed(2),
+      ])
+    );
+    lineas.push(
+      this.fila([
+        "Ganancia Bruta del Día Bs",
+        this._cierre.gananciaBrutaBs.toFixed(2),
+      ])
+    );
+    lineas.push(
       this.fila(["IVA Recaudado USD", this._cierre.ivaRecaudadoUSD.toFixed(2)])
     );
     lineas.push(
@@ -104,7 +116,6 @@ export class mExportadorCierreCSV extends mExportador {
       this.fila(["Balance Neto Bs", this._cierre.balanceNetoBs.toFixed(2)])
     );
 
-    // BOM UTF-8 para abrir tildes y ñ sin errores en Excel
     return `\uFEFF${lineas.join("\r\n")}`;
   }
 }

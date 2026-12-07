@@ -98,20 +98,27 @@ export class mInventario {
             }
             const cantidadValida = producto.validarCantidad(item.cantidad);
             const stockValido = item.tipoOperacion === "compra" || item.cantidad <= producto.cantidad;
-            if (!cantidadValida || !stockValido) {
+            const precioValido = item.tipoOperacion === "venta" || producto.precioCompraUSD > 0;
+            if (!cantidadValida || !stockValido || !precioValido) {
                 continue;
             }
-            const subtotalUSD = producto.calcSubtotalUSD(item.cantidad);
+            const precioAplicado = item.tipoOperacion === "compra"
+                ? producto.precioCompraUSD
+                : producto.precioVentaUSD;
+            const subtotalUSD = producto.calcSubtotalPorOperacionUSD(item.cantidad, item.tipoOperacion);
             const ivaUSD = producto.calcIVA(subtotalUSD);
+            const gananciaUSD = producto.calcGananciaOperacionUSD(item.cantidad, item.tipoOperacion);
             carritoDepurado.push({
                 ...item,
                 nombre: producto.nombre,
-                precioUSD: producto.precioUSD,
+                precioCompraUSD: producto.precioCompraUSD,
+                precioUSD: precioAplicado,
                 unidad: producto.unidadMedida(),
                 esExentoIVA: producto.esExentoIVA,
                 subtotalUSD,
                 ivaUSD,
                 totalUSD: +(subtotalUSD + ivaUSD).toFixed(2),
+                gananciaUSD,
             });
         }
         this._carritoActual = carritoDepurado;
@@ -179,6 +186,7 @@ export class mInventario {
         let totalVentasUSD = 0;
         let totalComprasUSD = 0;
         let ivaRecaudadoUSD = 0;
+        let gananciaBrutaUSD = 0;
         for (const tx of transaccionesDia) {
             if (tx.tipo() === "venta")
                 cantidadVentas++;
@@ -189,10 +197,12 @@ export class mInventario {
             totalVentasUSD += tx.impactoVentasUSD();
             totalComprasUSD += tx.impactoComprasUSD();
             ivaRecaudadoUSD += tx.ivaUSD;
+            gananciaBrutaUSD += tx.impactoGananciaUSD();
         }
         totalVentasUSD = +totalVentasUSD.toFixed(2);
         totalComprasUSD = +totalComprasUSD.toFixed(2);
         ivaRecaudadoUSD = +ivaRecaudadoUSD.toFixed(2);
+        gananciaBrutaUSD = +gananciaBrutaUSD.toFixed(2);
         const balanceNetoUSD = +(totalVentasUSD - totalComprasUSD).toFixed(2);
         return {
             fecha: fechaObjetivo,
@@ -206,6 +216,8 @@ export class mInventario {
             totalComprasUSD,
             totalComprasBs: +(totalComprasUSD * this._tasaActualBCV).toFixed(2),
             ivaRecaudadoUSD,
+            gananciaBrutaUSD,
+            gananciaBrutaBs: +(gananciaBrutaUSD * this._tasaActualBCV).toFixed(2),
             balanceNetoUSD,
             balanceNetoBs: +(balanceNetoUSD * this._tasaActualBCV).toFixed(2),
             transacciones: transaccionesDia,
@@ -213,7 +225,7 @@ export class mInventario {
     }
     crearObjetoRespaldo() {
         return {
-            version: "4.0",
+            version: "5.0",
             fechaRespaldo: this.obtenerFechaLocalHoy(),
             tasaActualBCV: this._tasaActualBCV,
             productos: this._listaProductos.map((p) => p.toJSON()),
@@ -252,10 +264,17 @@ export class mInventario {
             };
         }
     }
-    calcValorTotalInventario() {
+    calcCapitalInvertidoInventario() {
         let total = 0;
         for (const prod of this._listaProductos) {
-            total += prod.calcValorStockUSD();
+            total += prod.calcCostoStockUSD();
+        }
+        return +total.toFixed(2);
+    }
+    calcValorVentaInventario() {
+        let total = 0;
+        for (const prod of this._listaProductos) {
+            total += prod.calcValorVentaStockUSD();
         }
         return +total.toFixed(2);
     }
@@ -280,6 +299,13 @@ export class mInventario {
         }
         return +total.toFixed(2);
     }
+    calcGananciaTotalHistoricaUSD() {
+        let total = 0;
+        for (const tx of this._historialTransacciones) {
+            total += tx.impactoGananciaUSD();
+        }
+        return +total.toFixed(2);
+    }
     obtenerAlertasStock() {
         return this._listaProductos.filter((prod) => prod.tieneStockBajo());
     }
@@ -288,17 +314,20 @@ export class mInventario {
         let subtotalUSD = 0;
         let ivaUSD = 0;
         let totalUSD = 0;
+        let gananciaUSD = 0;
         for (const item of this._carritoActual) {
             totalArticulos += item.cantidad;
             subtotalUSD += item.subtotalUSD;
             ivaUSD += item.ivaUSD;
             totalUSD += item.totalUSD;
+            gananciaUSD += item.gananciaUSD;
         }
         return {
             totalArticulos: +totalArticulos.toFixed(2),
             subtotalUSD: +subtotalUSD.toFixed(2),
             ivaUSD: +ivaUSD.toFixed(2),
             totalUSD: +totalUSD.toFixed(2),
+            gananciaUSD: +gananciaUSD.toFixed(2),
         };
     }
     cantidadVentaEnCarrito(codigo) {
@@ -320,6 +349,12 @@ export class mInventario {
                 : "Este artículo se vende por peso; ingrese una cantidad igual o mayor al peso mínimo configurado.";
             return { ok: false, mensaje: detalle };
         }
+        if (tipoOperacion === "compra" && producto.precioCompraUSD <= 0) {
+            return {
+                ok: false,
+                mensaje: `"${producto.nombre}" tiene costo de compra en $0.00. Edítalo en el catálogo para asignar su precio de compra primero.`,
+            };
+        }
         if (tipoOperacion === "venta") {
             const yaEnCarrito = this.cantidadVentaEnCarrito(codigo);
             const disponible = +(producto.cantidad - yaEnCarrito).toFixed(3);
@@ -330,20 +365,26 @@ export class mInventario {
                 };
             }
         }
+        const precioAplicado = tipoOperacion === "compra"
+            ? producto.precioCompraUSD
+            : producto.precioVentaUSD;
         const existente = this._carritoActual.find((item) => item.codigo === codigo && item.tipoOperacion === tipoOperacion);
         if (existente) {
             existente.cantidad = +(existente.cantidad + cantidad).toFixed(3);
-            existente.subtotalUSD = producto.calcSubtotalUSD(existente.cantidad);
+            existente.subtotalUSD = producto.calcSubtotalPorOperacionUSD(existente.cantidad, tipoOperacion);
             existente.ivaUSD = producto.calcIVA(existente.subtotalUSD);
             existente.totalUSD = +(existente.subtotalUSD + existente.ivaUSD).toFixed(2);
+            existente.gananciaUSD = producto.calcGananciaOperacionUSD(existente.cantidad, tipoOperacion);
         }
         else {
-            const subtotalUSD = producto.calcSubtotalUSD(cantidad);
+            const subtotalUSD = producto.calcSubtotalPorOperacionUSD(cantidad, tipoOperacion);
             const ivaUSD = producto.calcIVA(subtotalUSD);
+            const gananciaUSD = producto.calcGananciaOperacionUSD(cantidad, tipoOperacion);
             this._carritoActual.push({
                 codigo: producto.codigo,
                 nombre: producto.nombre,
-                precioUSD: producto.precioUSD,
+                precioCompraUSD: producto.precioCompraUSD,
+                precioUSD: precioAplicado,
                 cantidad,
                 unidad: producto.unidadMedida(),
                 tipoOperacion,
@@ -351,6 +392,7 @@ export class mInventario {
                 subtotalUSD,
                 ivaUSD,
                 totalUSD: +(subtotalUSD + ivaUSD).toFixed(2),
+                gananciaUSD,
             });
         }
         return { ok: true };
@@ -412,6 +454,7 @@ export class mInventario {
             subtotalUSD: resumen.subtotalUSD,
             ivaUSD: resumen.ivaUSD,
             totalUSD: resumen.totalUSD,
+            gananciaUSD: resumen.gananciaUSD,
             detalle,
         };
         let transaccion;
@@ -439,7 +482,6 @@ export class mInventario {
             ticket: numeroTicket,
         };
     }
-    // Numeración estrictamente secuencial: Ticket #1, Ticket #2, Ticket #3...
     generarNumeroTicket() {
         let maxNumero = 0;
         for (const tx of this._historialTransacciones) {
@@ -463,11 +505,17 @@ export class mInventario {
     }
     reconstruirProductos(planos) {
         return planos.map((p) => {
+            const precioVentaUSD = +(p.precioVentaUSD ??
+                p.precioUSD ??
+                p._precioUSD ??
+                0);
+            const precioCompraUSD = +(p.precioCompraUSD ?? 0);
             const base = {
                 codigo: p.codigo ?? p._codigo ?? `PROD-${Date.now()}`,
                 nombre: p.nombre ?? p._nombre ?? "Sin nombre",
                 cantidad: +(p.cantidad ?? p._cantidad ?? 0),
-                precioUSD: +(p.precioUSD ?? p._precioUSD ?? 0),
+                precioCompraUSD,
+                precioVentaUSD,
                 esExentoIVA: Boolean(p.esExentoIVA ?? false),
             };
             if (p.tipo === "peso") {
@@ -485,6 +533,7 @@ export class mInventario {
             const totalMovimiento = +(tx.totalMovimientoUSD ?? tx.total ?? 0);
             const ivaUSD = +(tx.ivaUSD ?? 0);
             const subtotalUSD = +(tx.subtotalUSD ?? totalMovimiento - ivaUSD);
+            const gananciaUSD = +(tx.gananciaUSD ?? 0);
             const numeroTicket = fueRenumerado
                 ? `Ticket #${indice + 1}`
                 : tx.ticket ?? `Ticket #${indice + 1}`;
@@ -496,6 +545,7 @@ export class mInventario {
                 subtotalUSD,
                 ivaUSD,
                 totalUSD: totalMovimiento,
+                gananciaUSD,
                 detalle: Array.isArray(tx.detalle) ? tx.detalle : [],
             };
             if (tx.tipo === "compra") {
