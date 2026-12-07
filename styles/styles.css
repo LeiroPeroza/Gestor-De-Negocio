@@ -1037,3 +1037,165 @@ body {
     grid-column: span 1;
   }
 }
+
+/* FASE 5: PRECIOS COMPRA/VENTA Y PREVIEW DE MARGEN */
+.grid-precios-modal {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.preview-margen {
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--gray-200);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--gray-400);
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-margen.es-advertencia {
+  border-left: 4px solid var(--gray-500);
+  color: var(--gray-500);
+}
+
+@media (max-width: 480px) {
+  .grid-precios-modal {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* SESION EN BARRA LATERAL, LOGIN Y SELECTOR DE PERIODO */
+.sesion-sidebar {
+  margin-top: auto;
+  padding: var(--space-3);
+  border-top: 1px solid var(--gray-400);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sesion-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sesion-nombre {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--gray-100);
+}
+
+.sesion-rol {
+  font-size: var(--text-xs);
+  color: var(--gray-300);
+}
+
+.btn-sidebar-salir {
+  background-color: transparent;
+  color: var(--gray-300);
+  border: 1px solid var(--gray-400);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-sidebar-salir:hover {
+  background-color: var(--gray-400);
+  color: var(--gray-100);
+}
+
+.selector-periodo {
+  min-width: 176px;
+}
+
+.pantalla-login {
+  position: fixed;
+  inset: 0;
+  background-color: var(--gray-200);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: var(--space-3);
+  z-index: 2000;
+}
+
+.login-tarjeta {
+  background-color: var(--gray-100);
+  border: 1px solid var(--gray-300);
+  border-top: 4px solid var(--gray-500);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.login-cabecera {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.login-cabecera h2 {
+  font-size: var(--text-heading);
+  line-height: var(--space-5);
+  color: var(--gray-500);
+}
+
+.login-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.campo-formulario input[type="password"] {
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-sm);
+  background-color: var(--gray-100);
+  color: var(--gray-500);
+  font-size: var(--text-body);
+  line-height: var(--space-4);
+  width: 100%;
+}
+
+.login-ayuda {
+  border-top: 1px solid var(--gray-300);
+  padding-top: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--gray-400);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+@media (max-width: 960px) {
+  .sesion-sidebar {
+    margin-top: 0;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-2) var(--space-3);
+  }
+}
+
+@media (max-width: 480px) {
+  .login-tarjeta {
+    padding: var(--space-4);
+  }
+
+  .selector-periodo {
+    width: 100%;
+  }
+}

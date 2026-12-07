@@ -5,6 +5,7 @@ export type FiltroTipoTransaccion = "todos" | TipoTransaccion;
 export interface iItemCarrito {
   codigo: string;
   nombre: string;
+  precioCompraUSD: number;
   precioUSD: number;
   cantidad: number;
   unidad: string;
@@ -13,6 +14,7 @@ export interface iItemCarrito {
   subtotalUSD: number;
   ivaUSD: number;
   totalUSD: number;
+  gananciaUSD: number;
 }
 
 export interface iResumenCarrito {
@@ -20,6 +22,7 @@ export interface iResumenCarrito {
   subtotalUSD: number;
   ivaUSD: number;
   totalUSD: number;
+  gananciaUSD: number;
 }
 
 export interface iDatosEncabezadoTicket {
@@ -42,6 +45,7 @@ export interface iTransaccionSerializada {
   tipo: TipoTransaccion;
   subtotalUSD: number;
   ivaUSD: number;
+  gananciaUSD: number;
   totalVentasUSD: number;
   totalComprasUSD: number;
   totalMovimientoUSD: number;

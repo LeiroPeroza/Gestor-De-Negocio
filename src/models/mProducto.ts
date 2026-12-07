@@ -1,4 +1,5 @@
 import { iProductoSerializado, TipoProducto } from "../interfaces/iProducto.js";
+import { TipoOperacion } from "../interfaces/iTransaccion.js";
 
 export abstract class mProducto {
   static readonly TASA_IVA: number = 0.16;
@@ -6,26 +7,36 @@ export abstract class mProducto {
   protected _codigo: string;
   protected _nombre: string;
   protected _cantidad: number;
-  protected _precioUSD: number;
+  protected _precioCompraUSD: number;
+  protected _precioVentaUSD: number;
   protected _esExentoIVA: boolean;
 
   constructor({
     codigo,
     nombre,
     cantidad,
-    precioUSD,
+    precioCompraUSD,
+    precioVentaUSD,
     esExentoIVA = false,
   }: {
     codigo: string;
     nombre: string;
     cantidad: number;
-    precioUSD: number;
+    precioCompraUSD: number;
+    precioVentaUSD: number;
     esExentoIVA?: boolean;
   }) {
     this._codigo = codigo.trim();
     this._nombre = nombre.trim();
     this._cantidad = +cantidad < 0 || Number.isNaN(+cantidad) ? 0 : +cantidad;
-    this._precioUSD = +precioUSD < 0 || Number.isNaN(+precioUSD) ? 0 : +precioUSD;
+    this._precioCompraUSD =
+      +precioCompraUSD < 0 || Number.isNaN(+precioCompraUSD)
+        ? 0
+        : +precioCompraUSD;
+    this._precioVentaUSD =
+      +precioVentaUSD < 0 || Number.isNaN(+precioVentaUSD)
+        ? 0
+        : +precioVentaUSD;
     this._esExentoIVA = Boolean(esExentoIVA);
   }
 
@@ -54,13 +65,22 @@ export abstract class mProducto {
     return this._cantidad;
   }
 
-  set precioUSD(valor: number) {
+  set precioCompraUSD(valor: number) {
     const numero = +valor;
-    this._precioUSD = Number.isNaN(numero) || numero < 0 ? 0 : numero;
+    this._precioCompraUSD = Number.isNaN(numero) || numero < 0 ? 0 : numero;
   }
 
-  get precioUSD(): number {
-    return this._precioUSD;
+  get precioCompraUSD(): number {
+    return this._precioCompraUSD;
+  }
+
+  set precioVentaUSD(valor: number) {
+    const numero = +valor;
+    this._precioVentaUSD = Number.isNaN(numero) || numero < 0 ? 0 : numero;
+  }
+
+  get precioVentaUSD(): number {
+    return this._precioVentaUSD;
   }
 
   set esExentoIVA(valor: boolean) {
@@ -83,17 +103,40 @@ export abstract class mProducto {
     return +(subtotalUSD * this.tasaIVA()).toFixed(2);
   }
 
-  calcTotalConIVA(cantidadOperacion: number): number {
-    const subtotal = this.calcSubtotalUSD(cantidadOperacion);
-    return +(subtotal + this.calcIVA(subtotal)).toFixed(2);
+  calcPrecioCompraBs(tasaBCV: number): number {
+    return +(this._precioCompraUSD * tasaBCV).toFixed(2);
   }
 
-  calcPrecioBs(tasaBCV: number): number {
-    return +(this._precioUSD * tasaBCV).toFixed(2);
+  calcPrecioVentaBs(tasaBCV: number): number {
+    return +(this._precioVentaUSD * tasaBCV).toFixed(2);
   }
 
-  calcValorStockUSD(): number {
-    return this.calcSubtotalUSD(this._cantidad);
+  calcGananciaUnitariaUSD(): number {
+    return +(this._precioVentaUSD - this._precioCompraUSD).toFixed(2);
+  }
+
+  calcPorcentajeGanancia(): number {
+    if (this._precioCompraUSD <= 0) return 0;
+    return +(
+      ((this._precioVentaUSD - this._precioCompraUSD) / this._precioCompraUSD) *
+      100
+    ).toFixed(1);
+  }
+
+  calcCostoStockUSD(): number {
+    return this.calcSubtotalPorOperacionUSD(this._cantidad, "compra");
+  }
+
+  calcValorVentaStockUSD(): number {
+    return this.calcSubtotalPorOperacionUSD(this._cantidad, "venta");
+  }
+
+  calcGananciaOperacionUSD(
+    cantidadOperacion: number,
+    tipoOperacion: TipoOperacion
+  ): number {
+    if (tipoOperacion === "compra") return 0;
+    return +(this.calcGananciaUnitariaUSD() * cantidadOperacion).toFixed(2);
   }
 
   tieneStockBajo(): boolean {
@@ -113,7 +156,10 @@ export abstract class mProducto {
   abstract unidadMedida(): string;
   abstract stockMinimoAlerta(): number;
   abstract validarCantidad(cantidad: number, permitirCero?: boolean): boolean;
-  abstract calcSubtotalUSD(cantidadOperacion: number): number;
+  abstract calcSubtotalPorOperacionUSD(
+    cantidadOperacion: number,
+    tipoOperacion: TipoOperacion
+  ): number;
   abstract formatearCantidad(cantidad?: number): string;
   abstract toJSON(): iProductoSerializado;
 }

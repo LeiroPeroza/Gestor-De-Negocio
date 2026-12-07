@@ -26,12 +26,10 @@ export class mExportadorCierreCSV extends mExportador {
     }
     construirContenido() {
         const lineas = [];
-        // Encabezado del cierre
         lineas.push(this.fila(["CIERRE DIARIO DE CAJA"]));
         lineas.push(this.fila(["Fecha", this._cierre.fecha]));
         lineas.push(this.fila(["Tasa BCV (Bs/USD)", this._cierre.tasaBCV.toFixed(2)]));
         lineas.push("");
-        // Tabla de movimientos del día
         lineas.push(this.fila([
             "Ticket",
             "Fecha",
@@ -40,6 +38,7 @@ export class mExportadorCierreCSV extends mExportador {
             "Tipo",
             "Subtotal USD",
             "IVA USD",
+            "Ganancia USD",
             "Total USD",
             "Total Bs",
             "Detalle",
@@ -54,6 +53,7 @@ export class mExportadorCierreCSV extends mExportador {
                 tx.etiquetaTipo(),
                 tx.subtotalUSD.toFixed(2),
                 tx.ivaUSD.toFixed(2),
+                tx.impactoGananciaUSD().toFixed(2),
                 tx.totalUSD.toFixed(2),
                 totalBs.toFixed(2),
                 tx.detalle.join(" | "),
@@ -64,12 +64,19 @@ export class mExportadorCierreCSV extends mExportador {
         lineas.push(this.fila(["Tickets procesados", this._cierre.cantidadTickets]));
         lineas.push(this.fila(["Total Ventas USD", this._cierre.totalVentasUSD.toFixed(2)]));
         lineas.push(this.fila(["Total Ventas Bs", this._cierre.totalVentasBs.toFixed(2)]));
+        lineas.push(this.fila([
+            "Ganancia Bruta del Día USD",
+            this._cierre.gananciaBrutaUSD.toFixed(2),
+        ]));
+        lineas.push(this.fila([
+            "Ganancia Bruta del Día Bs",
+            this._cierre.gananciaBrutaBs.toFixed(2),
+        ]));
         lineas.push(this.fila(["IVA Recaudado USD", this._cierre.ivaRecaudadoUSD.toFixed(2)]));
         lineas.push(this.fila(["Total Compras USD", this._cierre.totalComprasUSD.toFixed(2)]));
         lineas.push(this.fila(["Total Compras Bs", this._cierre.totalComprasBs.toFixed(2)]));
         lineas.push(this.fila(["Balance Neto USD", this._cierre.balanceNetoUSD.toFixed(2)]));
         lineas.push(this.fila(["Balance Neto Bs", this._cierre.balanceNetoBs.toFixed(2)]));
-        // BOM UTF-8 para abrir tildes y ñ sin errores en Excel
         return `\uFEFF${lineas.join("\r\n")}`;
     }
 }

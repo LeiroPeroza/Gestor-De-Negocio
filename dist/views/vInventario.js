@@ -2,39 +2,41 @@ export class vInventario {
     btnMenuPanel = document.getElementById("btn-menu-panel");
     btnMenuInventario = document.getElementById("btn-menu-inventario");
     btnMenuHistorial = document.getElementById("btn-menu-historial");
+    btnMenuUsuarios = document.getElementById("btn-menu-usuarios");
+    itemMenuUsuarios = document.getElementById("item-menu-usuarios");
     btnAbrirTicket = document.getElementById("btn-abrir-ticket");
     btnCancelarTicket = document.getElementById("btn-cancelar-ticket");
     btnAgregarAlTicket = document.getElementById("btn-agregar-al-ticket");
     btnProcesarTicket = document.getElementById("btn-procesar-ticket");
+    btnBorrarHistorial = document.getElementById("btn-borrar-historial");
+    btnNuevoProducto = document.getElementById("btn-nuevo-producto");
     pantallaPanel = document.getElementById("pantalla-panel");
     pantallaInventario = document.getElementById("pantalla-inventario");
     pantallaHistorial = document.getElementById("pantalla-historial");
     pantallaTicket = document.getElementById("pantalla-ticket");
+    pantallaUsuarios = document.getElementById("pantalla-usuarios");
     tituloCabecera = document.getElementById("titulo-cabecera");
     notificacion = document.getElementById("notificacion-app");
     notificacionTexto = document.getElementById("notificacion-texto");
     btnCerrarNotificacion = document.getElementById("btn-cerrar-notificacion");
     errorTicket = document.getElementById("error-ticket");
     temporizadorAviso = null;
-    // Filtros Inventario
+    filtroPanelPeriodo = document.getElementById("filtro-panel-periodo");
     filtroInvBuscar = document.getElementById("filtro-inv-buscar");
     filtroInvTipo = document.getElementById("filtro-inv-tipo");
     filtroInvFiscal = document.getElementById("filtro-inv-fiscal");
     filtroInvStock = document.getElementById("filtro-inv-stock");
     btnLimpiarFiltrosInv = document.getElementById("btn-limpiar-filtros-inv");
-    // Filtros Historial
     filtroHistBuscar = document.getElementById("filtro-hist-buscar");
     filtroHistTipo = document.getElementById("filtro-hist-tipo");
     filtroHistFecha = document.getElementById("filtro-hist-fecha");
     btnLimpiarFiltrosHist = document.getElementById("btn-limpiar-filtros-hist");
-    // Modal de confirmación
     modalConfirmar = document.getElementById("modal-confirmar");
     tituloConfirmar = document.getElementById("titulo-modal-confirmar");
     textoConfirmar = document.getElementById("texto-modal-confirmar");
     btnCancelarConfirmar = document.getElementById("btn-cancelar-confirmar");
     btnAceptarConfirmar = document.getElementById("btn-aceptar-confirmar");
     callbackConfirmacion = null;
-    // Modal Cierre Diario y Respaldo (Fase 4)
     modalCierre = document.getElementById("modal-cierre-diario");
     inputFechaCierre = document.getElementById("input-fecha-cierre");
     btnAbrirCierrePanel = document.getElementById("btn-abrir-cierre-panel");
@@ -44,6 +46,11 @@ export class vInventario {
     btnExportarRespaldo = document.getElementById("btn-exportar-respaldo");
     btnImportarRespaldo = document.getElementById("btn-importar-respaldo");
     inputImportarRespaldo = document.getElementById("input-importar-respaldo");
+    // Flags derivados polimórficamente de mUsuario
+    puedeGestionarProd = true;
+    puedeVerFinanzas = true;
+    puedeComprar = true;
+    operadorActual = "Leiro";
     constructor() {
         this.registrarNavegacion();
         this.registrarComportamientoFormularioTicket();
@@ -57,6 +64,10 @@ export class vInventario {
         const dia = String(hoy.getDate()).padStart(2, "0");
         return `${anio}-${mes}-${dia}`;
     }
+    formatearUSD(valor) {
+        const signo = valor < 0 ? "-" : "";
+        return `${signo}$${Math.abs(valor).toFixed(2)}`;
+    }
     registrarNavegacion() {
         const manejarClick = (e, pantalla) => {
             e.preventDefault();
@@ -65,6 +76,7 @@ export class vInventario {
         this.btnMenuPanel?.addEventListener("click", (e) => manejarClick(e, "panel"));
         this.btnMenuInventario?.addEventListener("click", (e) => manejarClick(e, "inventario"));
         this.btnMenuHistorial?.addEventListener("click", (e) => manejarClick(e, "historial"));
+        this.btnMenuUsuarios?.addEventListener("click", (e) => manejarClick(e, "usuarios"));
         this.btnAbrirTicket?.addEventListener("click", () => this.mostrarPantalla("ticket"));
         this.btnCerrarNotificacion?.addEventListener("click", () => {
             if (this.notificacion)
@@ -153,15 +165,86 @@ export class vInventario {
             return;
         campoFecha.value = this.obtenerFechaLocalHoy();
     }
+    aplicarPermisos(usuario) {
+        this.puedeGestionarProd = usuario.puedeGestionarProductos();
+        this.puedeVerFinanzas = usuario.puedeVerCostosYGanancias();
+        this.puedeComprar = usuario.puedeRegistrarCompras();
+        this.operadorActual = usuario.nombre;
+        if (this.itemMenuUsuarios) {
+            this.itemMenuUsuarios.hidden = !usuario.puedeGestionarUsuarios();
+        }
+        if (this.btnNuevoProducto) {
+            this.btnNuevoProducto.hidden = !this.puedeGestionarProd;
+        }
+        if (this.btnExportarRespaldo) {
+            this.btnExportarRespaldo.hidden = !usuario.puedeGestionarRespaldos();
+        }
+        if (this.btnImportarRespaldo) {
+            this.btnImportarRespaldo.hidden = !usuario.puedeGestionarRespaldos();
+        }
+        if (this.btnBorrarHistorial) {
+            this.btnBorrarHistorial.hidden = !usuario.puedeBorrarHistorial();
+        }
+        document
+            .querySelectorAll("[data-solo-finanzas='true']")
+            .forEach((el) => {
+            el.hidden = !this.puedeVerFinanzas;
+        });
+        document
+            .querySelectorAll("[data-solo-gestion='true']")
+            .forEach((el) => {
+            el.hidden = !this.puedeGestionarProd;
+        });
+        // Mantener jerarquía dominante (40px) en Ventas cuando el usuario es Cajero
+        const cardDashVentas = document.getElementById("card-dash-ventas");
+        const dashVentasEl = document.getElementById("dash-ventas");
+        if (cardDashVentas && dashVentasEl) {
+            cardDashVentas.classList.toggle("card-dashboard--principal", !this.puedeVerFinanzas);
+            dashVentasEl.classList.toggle("kpi-dominante", !this.puedeVerFinanzas);
+            dashVentasEl.classList.toggle("kpi-secundario", this.puedeVerFinanzas);
+        }
+        const cardCierreVentas = document.getElementById("cierre-card-ventas");
+        const cierreVentasEl = document.getElementById("cierre-ventas-usd");
+        if (cardCierreVentas && cierreVentasEl) {
+            cardCierreVentas.classList.toggle("cierre-metrica--principal", !this.puedeVerFinanzas);
+            cierreVentasEl.classList.toggle("kpi-dominante", !this.puedeVerFinanzas);
+            cierreVentasEl.classList.toggle("kpi-secundario", this.puedeVerFinanzas);
+        }
+        // Restringir opción Compra en ticket si es Cajero
+        const selectTipo = document.getElementById("select-tipo-transaccion");
+        if (selectTipo) {
+            const opcionCompra = selectTipo.querySelector('option[value="compra"]');
+            if (opcionCompra) {
+                opcionCompra.hidden = !this.puedeComprar;
+                opcionCompra.disabled = !this.puedeComprar;
+            }
+            if (!this.puedeComprar) {
+                selectTipo.value = "venta";
+            }
+        }
+        // Operador actual en el ticket
+        const inputUsuario = document.getElementById("input-usuario");
+        if (inputUsuario) {
+            inputUsuario.value = this.operadorActual;
+        }
+        if (!usuario.puedeGestionarUsuarios() &&
+            this.pantallaUsuarios &&
+            !this.pantallaUsuarios.hidden) {
+            this.mostrarPantalla("inventario");
+        }
+    }
     obtenerEncabezadoTicket() {
         const inputCliente = document.getElementById("input-cliente");
         const inputUsuario = document.getElementById("input-usuario");
         const campoFecha = document.getElementById("fecha-actual");
         return {
             contraparte: inputCliente?.value.trim() || "Mostrador",
-            usuario: inputUsuario?.value.trim() || "Leiro",
+            usuario: inputUsuario?.value.trim() || this.operadorActual,
             fecha: campoFecha?.value || this.obtenerFechaLocalHoy(),
         };
+    }
+    obtenerPeriodoPanel() {
+        return this.filtroPanelPeriodo?.value === "historico" ? "historico" : "hoy";
     }
     obtenerFiltrosInventario() {
         return {
@@ -184,23 +267,31 @@ export class vInventario {
             inventario: this.pantallaInventario,
             historial: this.pantallaHistorial,
             ticket: this.pantallaTicket,
+            usuarios: this.pantallaUsuarios,
         };
         const titulos = {
             panel: "Panel Principal",
             inventario: "Control de Inventario",
             historial: "Transacciones",
             ticket: "Nueva Transacción",
+            usuarios: "Gestión de Usuarios",
         };
         const botones = {
             panel: this.btnMenuPanel,
             inventario: this.btnMenuInventario,
             historial: this.btnMenuHistorial,
+            usuarios: this.btnMenuUsuarios,
         };
         Object.values(pantallas).forEach((el) => {
             if (el)
                 el.hidden = true;
         });
-        [this.btnMenuPanel, this.btnMenuInventario, this.btnMenuHistorial].forEach((btn) => {
+        [
+            this.btnMenuPanel,
+            this.btnMenuInventario,
+            this.btnMenuHistorial,
+            this.btnMenuUsuarios,
+        ].forEach((btn) => {
             btn?.classList.remove("activo");
             btn?.removeAttribute("aria-current");
         });
@@ -230,11 +321,12 @@ export class vInventario {
         contenedor.classList.toggle("is-offline", estado === "offline");
         contenedor.setAttribute("aria-busy", String(estado === "cargando"));
     }
-    renderizarTabla(productosVisibles, totalCatalogo, tasaBCV, valorTotalUSD) {
+    renderizarTabla(productosVisibles, totalCatalogo, tasaBCV, capitalInvertidoUSD, valorVentaUSD) {
         const cuerpoTabla = document.getElementById("cuerpo-tabla-inventario");
         const lblResultados = document.getElementById("lbl-inv-resultados");
         if (!cuerpoTabla)
             return;
+        const colspan = 4 + (this.puedeVerFinanzas ? 3 : 0) + (this.puedeGestionarProd ? 1 : 0);
         if (lblResultados) {
             lblResultados.textContent =
                 totalCatalogo === 0
@@ -244,8 +336,8 @@ export class vInventario {
         if (totalCatalogo === 0) {
             cuerpoTabla.innerHTML = `
         <tr>
-          <td colspan="7" class="celda-vacia">
-            No hay artículos registrados. Pulsa "Nuevo Producto" para cargar tu inventario.
+          <td colspan="${colspan}" class="celda-vacia">
+            No hay artículos registrados en el inventario.
           </td>
         </tr>
       `;
@@ -253,7 +345,7 @@ export class vInventario {
         else if (productosVisibles.length === 0) {
             cuerpoTabla.innerHTML = `
         <tr>
-          <td colspan="7" class="celda-vacia">
+          <td colspan="${colspan}" class="celda-vacia">
             Ningún artículo coincide con los filtros seleccionados.
           </td>
         </tr>
@@ -262,25 +354,36 @@ export class vInventario {
         else {
             cuerpoTabla.innerHTML = productosVisibles
                 .map((prod) => {
-                const precioBs = prod.calcPrecioBs(tasaBCV);
-                const totalFilaUSD = prod.calcValorStockUSD();
+                const ventaBs = prod.calcPrecioVentaBs(tasaBCV);
+                const gananciaUnit = prod.calcGananciaUnitariaUSD();
+                const porcentaje = prod.calcPorcentajeGanancia();
+                const costoStock = prod.calcCostoStockUSD();
                 const claseBadgeStock = prod.tieneStockBajo()
                     ? "badge-neutro badge-solido"
                     : "badge-neutro";
                 const codigoEsc = this.escaparHtml(prod.codigo);
-                return `
-            <tr>
-              <td>
-                <strong>${this.escaparHtml(prod.nombre)}</strong>
-                <span class="detalle-secundario">${prod.tipo() === "peso" ? "Granel (kg)" : "Unidad"}</span>
-              </td>
-              <td><span class="badge-neutro">${prod.etiquetaFiscal()}</span></td>
+                const etiquetaMargen = prod.precioCompraUSD > 0
+                    ? `+${porcentaje.toFixed(1)}%`
+                    : "Sin costo";
+                const celdaCosto = this.puedeVerFinanzas
+                    ? `<td class="celda-numero">$${prod.precioCompraUSD.toFixed(2)} / ${prod.unidadMedida()}</td>`
+                    : "";
+                const celdasGananciaYCapital = this.puedeVerFinanzas
+                    ? `
               <td class="celda-numero">
-                <span class="${claseBadgeStock}">${prod.formatearCantidad()}</span>
+                <strong>${this.formatearUSD(gananciaUnit)}</strong>
+                <span class="detalle-secundario">${etiquetaMargen}</span>
               </td>
-              <td class="celda-numero">$${prod.precioUSD.toFixed(2)} / ${prod.unidadMedida()}</td>
-              <td class="celda-numero">Bs ${precioBs.toFixed(2)}</td>
-              <td class="celda-numero"><strong>$${totalFilaUSD.toFixed(2)}</strong></td>
+              <td class="celda-numero">
+                <strong>$${costoStock.toFixed(2)}</strong>
+                <span class="detalle-secundario">Venta: $${prod
+                        .calcValorVentaStockUSD()
+                        .toFixed(2)}</span>
+              </td>
+            `
+                    : "";
+                const celdaAcciones = this.puedeGestionarProd
+                    ? `
               <td class="celda-numero">
                 <div class="acciones-fila">
                   <button type="button" class="btn btn-texto" data-editar-codigo="${codigoEsc}">
@@ -291,17 +394,39 @@ export class vInventario {
                   </button>
                 </div>
               </td>
+            `
+                    : "";
+                return `
+            <tr>
+              <td>
+                <strong>${this.escaparHtml(prod.nombre)}</strong>
+                <span class="detalle-secundario">${prod.tipo() === "peso" ? "Granel (kg)" : "Unidad"}</span>
+              </td>
+              <td><span class="badge-neutro">${prod.etiquetaFiscal()}</span></td>
+              <td class="celda-numero">
+                <span class="${claseBadgeStock}">${prod.formatearCantidad()}</span>
+              </td>
+              ${celdaCosto}
+              <td class="celda-numero">
+                <strong>$${prod.precioVentaUSD.toFixed(2)} / ${prod.unidadMedida()}</strong>
+                <span class="detalle-secundario">Bs ${ventaBs.toFixed(2)}</span>
+              </td>
+              ${celdasGananciaYCapital}
+              ${celdaAcciones}
             </tr>
           `;
             })
                 .join("");
         }
         const lblTipos = document.getElementById("lbl-inv-tipos");
+        const lblCosto = document.getElementById("lbl-inv-costo");
         const lblActivos = document.getElementById("lbl-inv-activos");
         if (lblTipos)
             lblTipos.textContent = String(totalCatalogo);
+        if (lblCosto)
+            lblCosto.textContent = `$${capitalInvertidoUSD.toFixed(2)}`;
         if (lblActivos)
-            lblActivos.textContent = `$${valorTotalUSD.toFixed(2)}`;
+            lblActivos.textContent = `$${valorVentaUSD.toFixed(2)}`;
     }
     renderizarSelectProductos(productos) {
         const selectProducto = document.getElementById("select-producto-ticket");
@@ -315,8 +440,13 @@ export class vInventario {
             opcion.dataset.tipo = prod.tipo();
             const etiquetaStock = prod.cantidad > 0
                 ? `Stock: ${prod.formatearCantidad()}`
-                : "AGOTADO (solo compra)";
-            opcion.text = `${prod.nombre} (${etiquetaStock}) — $${prod.precioUSD.toFixed(2)}/${prod.unidadMedida()} [${prod.etiquetaFiscal()}]`;
+                : this.puedeComprar
+                    ? "AGOTADO (solo compra)"
+                    : "AGOTADO";
+            const textoPrecios = this.puedeVerFinanzas
+                ? `Costo: $${prod.precioCompraUSD.toFixed(2)} | Venta: $${prod.precioVentaUSD.toFixed(2)}/${prod.unidadMedida()}`
+                : `$${prod.precioVentaUSD.toFixed(2)}/${prod.unidadMedida()}`;
+            opcion.text = `${prod.nombre} (${etiquetaStock}) — ${textoPrecios} [${prod.etiquetaFiscal()}]`;
             selectProducto.appendChild(opcion);
         }
     }
@@ -337,6 +467,7 @@ export class vInventario {
             cuerpoTicket.innerHTML = carrito
                 .map((item, indice) => {
                 const tipoTexto = item.tipoOperacion === "venta" ? "VENTA" : "COMPRA";
+                const etiquetaPrecio = item.tipoOperacion === "compra" ? "Costo" : "Público";
                 const claseTipo = item.tipoOperacion === "venta"
                     ? "badge-neutro badge-solido"
                     : "badge-neutro";
@@ -348,7 +479,10 @@ export class vInventario {
               </td>
               <td><span class="${claseTipo}">${tipoTexto}</span></td>
               <td class="celda-numero">${item.cantidad} ${item.unidad}</td>
-              <td class="celda-numero">$${item.precioUSD.toFixed(2)}</td>
+              <td class="celda-numero">
+                $${item.precioUSD.toFixed(2)}
+                <span class="detalle-secundario">${etiquetaPrecio}</span>
+              </td>
               <td class="celda-numero">$${item.ivaUSD.toFixed(2)}</td>
               <td class="celda-numero"><strong>$${item.totalUSD.toFixed(2)}</strong></td>
               <td class="celda-numero">
@@ -365,6 +499,7 @@ export class vInventario {
         const lblTotalArticulos = document.getElementById("lbl-total-articulos");
         const lblSubtotalUsd = document.getElementById("lbl-subtotal-usd");
         const lblIvaUsd = document.getElementById("lbl-iva-usd");
+        const lblGananciaTicket = document.getElementById("lbl-ganancia-ticket");
         const lblTotalFinal = document.getElementById("lbl-total-final");
         if (lblTotalArticulos) {
             lblTotalArticulos.textContent = String(resumen.totalArticulos);
@@ -375,6 +510,9 @@ export class vInventario {
         if (lblIvaUsd) {
             lblIvaUsd.textContent = `$${resumen.ivaUSD.toFixed(2)}`;
         }
+        if (lblGananciaTicket) {
+            lblGananciaTicket.textContent = this.formatearUSD(resumen.gananciaUSD);
+        }
         if (lblTotalFinal) {
             lblTotalFinal.innerHTML = `$${resumen.totalUSD.toFixed(2)}<span class="detalle-secundario">Bs ${totalBs.toFixed(2)}</span>`;
         }
@@ -384,6 +522,7 @@ export class vInventario {
         const lblResultados = document.getElementById("lbl-hist-resultados");
         if (!cuerpoHistorial)
             return;
+        const colspan = this.puedeVerFinanzas ? 7 : 6;
         if (lblResultados) {
             lblResultados.textContent =
                 totalHistorial === 0
@@ -393,7 +532,7 @@ export class vInventario {
         if (totalHistorial === 0) {
             cuerpoHistorial.innerHTML = `
         <tr>
-          <td colspan="6" class="celda-vacia">
+          <td colspan="${colspan}" class="celda-vacia">
             No hay transacciones registradas todavía.
           </td>
         </tr>
@@ -403,7 +542,7 @@ export class vInventario {
         if (historialVisible.length === 0) {
             cuerpoHistorial.innerHTML = `
         <tr>
-          <td colspan="6" class="celda-vacia">
+          <td colspan="${colspan}" class="celda-vacia">
             Ninguna transacción coincide con los filtros aplicados.
           </td>
         </tr>
@@ -414,9 +553,13 @@ export class vInventario {
         for (let i = historialVisible.length - 1; i >= 0; i--) {
             const tx = historialVisible[i];
             const claseBadge = tx.tipo() === "venta" ? "badge-neutro badge-solido" : "badge-neutro";
+            const gananciaTx = tx.impactoGananciaUSD();
             const detalleHtml = tx.detalle.length > 0
                 ? tx.detalle.map((d) => this.escaparHtml(d)).join("<br>")
                 : "Sin detalle";
+            const celdaGanancia = this.puedeVerFinanzas
+                ? `<td class="celda-numero">${this.formatearUSD(gananciaTx)}</td>`
+                : "";
             filas.push(`
         <tr>
           <td><strong>${this.escaparHtml(tx.ticket)}</strong></td>
@@ -430,22 +573,53 @@ export class vInventario {
             <span class="detalle-secundario">${detalleHtml}</span>
           </td>
           <td class="celda-numero">$${tx.ivaUSD.toFixed(2)}</td>
+          ${celdaGanancia}
           <td class="celda-numero"><strong>$${tx.totalUSD.toFixed(2)}</strong></td>
         </tr>
       `);
         }
         cuerpoHistorial.innerHTML = filas.join("");
     }
-    renderizarDashboard(totalVentasUSD, totalComprasUSD, totalStock, tasaBCV, alertas) {
+    renderizarDashboard(gananciaUSD, totalVentasUSD, totalComprasUSD, capitalInvertidoUSD, totalStock, tasaBCV, alertas, periodo) {
+        const lblGanancia = document.getElementById("lbl-dash-ganancia");
+        const lblVentas = document.getElementById("lbl-dash-ventas");
+        const lblCompras = document.getElementById("lbl-dash-compras");
+        const esHoy = periodo === "hoy";
+        if (lblGanancia) {
+            lblGanancia.textContent = esHoy
+                ? "Ganancia Bruta de Hoy (USD)"
+                : "Ganancia Bruta Histórica (USD)";
+        }
+        if (lblVentas) {
+            lblVentas.textContent = esHoy
+                ? "Ventas de Hoy (USD)"
+                : "Ventas Históricas (USD)";
+        }
+        if (lblCompras) {
+            lblCompras.textContent = esHoy
+                ? "Compras de Hoy (USD)"
+                : "Compras Históricas (USD)";
+        }
+        const dashGanancia = document.getElementById("dash-ganancia");
+        const dashGananciaBs = document.getElementById("dash-ganancia-bs");
         const dashVentas = document.getElementById("dash-ventas");
         const dashVentasBs = document.getElementById("dash-ventas-bs");
+        const dashCapital = document.getElementById("dash-capital");
         const dashCompras = document.getElementById("dash-compras");
         const dashStock = document.getElementById("dash-stock");
         const dashAlertas = document.getElementById("dash-alertas");
+        if (dashGanancia)
+            dashGanancia.textContent = this.formatearUSD(gananciaUSD);
+        if (dashGananciaBs) {
+            dashGananciaBs.textContent = `Equivalente: Bs ${(gananciaUSD * tasaBCV).toFixed(2)} (sin IVA)`;
+        }
         if (dashVentas)
             dashVentas.textContent = `$${totalVentasUSD.toFixed(2)}`;
         if (dashVentasBs) {
             dashVentasBs.textContent = `Equivalente: Bs ${(totalVentasUSD * tasaBCV).toFixed(2)}`;
+        }
+        if (dashCapital) {
+            dashCapital.textContent = `$${capitalInvertidoUSD.toFixed(2)}`;
         }
         if (dashCompras)
             dashCompras.textContent = `$${totalComprasUSD.toFixed(2)}`;
@@ -454,7 +628,7 @@ export class vInventario {
         if (dashAlertas) {
             if (alertas.length === 0) {
                 dashAlertas.innerHTML =
-                    '<li class="sin-alertas">Todo el inventario se encuentra sobre el umbral mínimo.</li>';
+                    '<li class="sin-alertas">Todo el inventario se encuentra por encima del mínimo.</li>';
             }
             else {
                 dashAlertas.innerHTML = alertas
@@ -476,10 +650,13 @@ export class vInventario {
     renderizarCierreDiario(cierre) {
         if (this.inputFechaCierre)
             this.inputFechaCierre.value = cierre.fecha;
+        const colspan = this.puedeVerFinanzas ? 5 : 4;
         const tasaEl = document.getElementById("cierre-tasa-bcv");
         const ticketsEl = document.getElementById("cierre-tickets");
         const ventasUsdEl = document.getElementById("cierre-ventas-usd");
         const ventasBsEl = document.getElementById("cierre-ventas-bs");
+        const gananciaUsdEl = document.getElementById("cierre-ganancia-usd");
+        const gananciaBsEl = document.getElementById("cierre-ganancia-bs");
         const ivaEl = document.getElementById("cierre-iva-usd");
         const comprasEl = document.getElementById("cierre-compras-usd");
         const balanceUsdEl = document.getElementById("cierre-balance-usd");
@@ -497,14 +674,19 @@ export class vInventario {
         if (ventasBsEl) {
             ventasBsEl.textContent = `Equivalente: Bs ${cierre.totalVentasBs.toFixed(2)}`;
         }
+        if (gananciaUsdEl) {
+            gananciaUsdEl.textContent = this.formatearUSD(cierre.gananciaBrutaUSD);
+        }
+        if (gananciaBsEl) {
+            gananciaBsEl.textContent = `Equivalente: Bs ${cierre.gananciaBrutaBs.toFixed(2)}`;
+        }
         if (ivaEl)
             ivaEl.textContent = `$${cierre.ivaRecaudadoUSD.toFixed(2)}`;
         if (comprasEl) {
             comprasEl.textContent = `$${cierre.totalComprasUSD.toFixed(2)}`;
         }
         if (balanceUsdEl) {
-            const signo = cierre.balanceNetoUSD < 0 ? "-" : "";
-            balanceUsdEl.textContent = `${signo}$${Math.abs(cierre.balanceNetoUSD).toFixed(2)}`;
+            balanceUsdEl.textContent = this.formatearUSD(cierre.balanceNetoUSD);
         }
         if (balanceBsEl) {
             balanceBsEl.textContent = `Equivalente: Bs ${cierre.balanceNetoBs.toFixed(2)}`;
@@ -514,7 +696,7 @@ export class vInventario {
         if (cierre.transacciones.length === 0) {
             cuerpoCierre.innerHTML = `
         <tr>
-          <td colspan="4" class="celda-vacia">
+          <td colspan="${colspan}" class="celda-vacia">
             No se registraron movimientos en la fecha ${this.escaparHtml(cierre.fecha)}.
           </td>
         </tr>
@@ -524,11 +706,15 @@ export class vInventario {
         cuerpoCierre.innerHTML = cierre.transacciones
             .map((tx) => {
             const claseBadge = tx.tipo() === "venta" ? "badge-neutro badge-solido" : "badge-neutro";
+            const celdaGanancia = this.puedeVerFinanzas
+                ? `<td class="celda-numero">${this.formatearUSD(tx.impactoGananciaUSD())}</td>`
+                : "";
             return `
           <tr>
             <td><strong>${this.escaparHtml(tx.ticket)}</strong></td>
             <td><span class="${claseBadge}">${tx.etiquetaTipo()}</span></td>
             <td>${this.escaparHtml(tx.contraparte)}</td>
+            ${celdaGanancia}
             <td class="celda-numero"><strong>$${tx.totalUSD.toFixed(2)}</strong></td>
           </tr>
         `;
@@ -625,7 +811,7 @@ export class vInventario {
             const selectTipo = document.getElementById("select-tipo-transaccion");
             if (!selectProducto || !inputCantidad || !selectTipo)
                 return;
-            const tipoOperacion = selectTipo.value === "compra" ? "compra" : "venta";
+            const tipoOperacion = selectTipo.value === "compra" && this.puedeComprar ? "compra" : "venta";
             callback({
                 codigo: selectProducto.value,
                 cantidad: parseFloat(inputCantidad.value),
@@ -696,6 +882,12 @@ export class vInventario {
                 this.filtroHistFecha.value = "";
             callback();
         });
+    }
+    onCambiarPeriodoPanel(callback) {
+        this.filtroPanelPeriodo?.addEventListener("change", callback);
+    }
+    onSolicitarBorrarHistorial(callback) {
+        this.btnBorrarHistorial?.addEventListener("click", callback);
     }
     onAbrirCierreDiario(callback) {
         const abrirHoy = () => callback(this.obtenerFechaLocalHoy());

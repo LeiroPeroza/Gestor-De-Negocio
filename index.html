@@ -6,9 +6,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mi Negocio — Gestión de Inventario</title>
   <link rel="stylesheet" href="./styles/styles.css">
+  <link rel="shortcut icon" href="./Resources/images.png" />
 </head>
 
 <body>
+  <!-- PANTALLA DE INICIO DE SESIÓN -->
+  <div id="pantalla-login" class="pantalla-login" role="dialog" aria-modal="true" aria-labelledby="titulo-login">
+    <div class="login-tarjeta">
+      <div class="login-cabecera">
+        <span class="card-etiqueta">Mi Negocio — Control de Bodega</span>
+        <h2 id="titulo-login">Iniciar Sesión</h2>
+        <p class="subtitulo-seccion">Ingresa con tu usuario y PIN asignado</p>
+      </div>
+
+      <div id="error-login" class="mensaje-error-inline" role="alert" hidden></div>
+
+      <form id="form-login" class="login-formulario" novalidate>
+        <div class="campo-formulario">
+          <label for="login-usuario">Usuario</label>
+          <input type="text" id="login-usuario" autocomplete="username" placeholder="Ej: cajero">
+        </div>
+
+        <div class="campo-formulario">
+          <label for="login-pin">PIN de acceso</label>
+          <input type="password" id="login-pin" autocomplete="current-password" placeholder="••••">
+        </div>
+
+        <button type="submit" id="btn-ingresar" class="btn btn-primario">Ingresar</button>
+      </form>
+
+      <div class="login-ayuda">
+        <span>Accesos iniciales por defecto:</span>
+        <span><strong>Administrador:</strong> leiro / PIN 1234</span>
+        <span><strong>Cajero:</strong> cajero / PIN 0000</span>
+      </div>
+    </div>
+  </div>
+
   <div class="contenedor-principal">
 
     <!-- BARRA LATERAL -->
@@ -57,8 +91,31 @@
               <span>Transacciones</span>
             </a>
           </li>
+          <li id="item-menu-usuarios" class="item-menu">
+            <a href="#" id="btn-menu-usuarios" class="enlace-menu">
+              <svg class="icono-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+              <span>Usuarios</span>
+            </a>
+          </li>
         </ul>
       </nav>
+
+      <!-- SESIÓN ACTUAL -->
+      <div class="sesion-sidebar">
+        <div class="sesion-info">
+          <span id="sesion-nombre" class="sesion-nombre">Sin sesión</span>
+          <span id="sesion-rol" class="sesion-rol">Invitado</span>
+        </div>
+        <button type="button" id="btn-cerrar-sesion" class="btn-sidebar-salir">
+          Cerrar sesión
+        </button>
+      </div>
     </aside>
 
     <!-- ÁREA PRINCIPAL -->
@@ -90,27 +147,52 @@
         <div class="cabecera-ticket">
           <div>
             <h2>Resumen del Negocio</h2>
-            <p class="subtitulo-seccion">Métricas consolidadas en tiempo real</p>
+            <p class="subtitulo-seccion">Cambia entre el rendimiento de hoy o el acumulado histórico</p>
           </div>
           <div class="grupo-botones">
-            <button type="button" id="btn-exportar-respaldo" class="btn btn-secundario">Respaldar JSON</button>
-            <button type="button" id="btn-importar-respaldo" class="btn btn-secundario">Restaurar JSON</button>
+            <div class="campo-formulario selector-periodo">
+              <div class="select-wrap">
+                <select id="filtro-panel-periodo" class="select-control" aria-label="Período del panel">
+                  <option value="hoy" selected>Período: Hoy</option>
+                  <option value="historico">Período: Histórico total</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
+            </div>
+            <button type="button" id="btn-exportar-respaldo" class="btn btn-secundario">Respaldar Inventario</button>
+            <button type="button" id="btn-importar-respaldo" class="btn btn-secundario">Restaurar Inventario</button>
             <input type="file" id="input-importar-respaldo" accept=".json,application/json" hidden>
             <button type="button" id="btn-abrir-cierre-panel" class="btn btn-primario">Cierre Diario</button>
           </div>
         </div>
 
         <div class="dashboard-grid">
-          <article class="card-dashboard card-dashboard--principal">
-            <h3 class="card-etiqueta">Total Ventas (USD)</h3>
-            <p id="dash-ventas" class="kpi-dominante">$0.00</p>
+          <!-- KPI DOMINANTE PARA ADMIN (40px = 2.5x del cuerpo de 16px) -->
+          <article id="card-dash-ganancia" class="card-dashboard card-dashboard--principal" data-solo-finanzas="true">
+            <h3 id="lbl-dash-ganancia" class="card-etiqueta">Ganancia Bruta de Hoy (USD)</h3>
+            <p id="dash-ganancia" class="kpi-dominante">$0.00</p>
+            <span id="dash-ganancia-bs" class="kpi-detalle">Equivalente: Bs 0.00 (sin IVA)</span>
+          </article>
+
+          <article id="card-dash-ventas" class="card-dashboard">
+            <h3 id="lbl-dash-ventas" class="card-etiqueta">Ventas de Hoy (USD)</h3>
+            <p id="dash-ventas" class="kpi-secundario">$0.00</p>
             <span id="dash-ventas-bs" class="kpi-detalle">Equivalente: Bs 0.00</span>
           </article>
 
-          <article class="card-dashboard">
-            <h3 class="card-etiqueta">Total Compras (USD)</h3>
+          <article id="card-dash-capital" class="card-dashboard" data-solo-finanzas="true">
+            <h3 class="card-etiqueta">Capital Invertido en Stock</h3>
+            <p id="dash-capital" class="kpi-secundario">$0.00</p>
+            <span class="kpi-detalle">Valor al costo en anaqueles</span>
+          </article>
+
+          <article id="card-dash-compras" class="card-dashboard" data-solo-finanzas="true">
+            <h3 id="lbl-dash-compras" class="card-etiqueta">Compras de Hoy (USD)</h3>
             <p id="dash-compras" class="kpi-secundario">$0.00</p>
-            <span class="kpi-detalle">Reposición de inventario</span>
+            <span class="kpi-detalle">Reposición a costo de proveedor</span>
           </article>
 
           <article class="card-dashboard">
@@ -132,14 +214,13 @@
           <div class="cabecera-ticket">
             <div>
               <h2>Catálogo de Inventario</h2>
-              <p class="subtitulo-seccion">Productos por unidad y a granel con cálculo de IVA</p>
+              <p class="subtitulo-seccion">Control de existencias, precios y régimen fiscal</p>
             </div>
             <button type="button" id="btn-nuevo-producto" class="btn btn-primario">
               Nuevo Producto
             </button>
           </div>
 
-          <!-- BUSCADOR EXPANSIBLE Y FILTROS DE INVENTARIO -->
           <div class="barra-filtros">
             <div class="campo-formulario campo-formulario--busqueda">
               <span class="etiqueta-campo" aria-hidden="true">Buscar</span>
@@ -213,10 +294,11 @@
                   <th>Artículo</th>
                   <th>Régimen</th>
                   <th class="celda-numero">Stock Disponible</th>
-                  <th class="celda-numero">Precio Unit. (USD)</th>
-                  <th class="celda-numero">Precio Unit. (Bs)</th>
-                  <th class="celda-numero">Valor Stock (USD)</th>
-                  <th class="celda-numero">Acciones</th>
+                  <th class="celda-numero" data-solo-finanzas="true">Costo (USD)</th>
+                  <th class="celda-numero">Venta (USD / Bs)</th>
+                  <th class="celda-numero" data-solo-finanzas="true">Ganancia Unit.</th>
+                  <th class="celda-numero" data-solo-finanzas="true">Capital (Costo)</th>
+                  <th class="celda-numero" data-solo-gestion="true">Acciones</th>
                 </tr>
               </thead>
               <tbody id="cuerpo-tabla-inventario"></tbody>
@@ -229,8 +311,12 @@
                 <span>Artículos registrados:</span>
                 <strong id="lbl-inv-tipos">0</strong>
               </div>
+              <div class="fila-total" data-solo-finanzas="true">
+                <span>Capital invertido (Costo):</span>
+                <strong id="lbl-inv-costo">$0.00</strong>
+              </div>
               <div class="fila-total total-final">
-                <span>Valor de activos</span>
+                <span>Valor venta stock</span>
                 <strong id="lbl-inv-activos">$0.00</strong>
               </div>
             </div>
@@ -244,15 +330,15 @@
           <div class="cabecera-ticket">
             <div>
               <h2>Historial de Movimientos</h2>
-              <p class="subtitulo-seccion">Registro de ventas, compras y operaciones mixtas</p>
+              <p class="subtitulo-seccion">Registro de ventas, compras, IVA y ganancia</p>
             </div>
             <div class="grupo-botones">
+              <button type="button" id="btn-borrar-historial" class="btn btn-secundario">Limpiar historial</button>
               <button type="button" id="btn-abrir-cierre-historial" class="btn btn-secundario">Cierre Diario</button>
               <button type="button" id="btn-abrir-ticket" class="btn btn-primario">Nueva Transacción</button>
             </div>
           </div>
 
-          <!-- BUSCADOR EXPANSIBLE Y FILTROS DE HISTORIAL -->
           <div class="barra-filtros barra-filtros--historial">
             <div class="campo-formulario campo-formulario--busqueda">
               <span class="etiqueta-campo" aria-hidden="true">Buscar</span>
@@ -305,6 +391,7 @@
                   <th>Contraparte</th>
                   <th>Operación y Detalle</th>
                   <th class="celda-numero">IVA (USD)</th>
+                  <th class="celda-numero" data-solo-finanzas="true">Ganancia (USD)</th>
                   <th class="celda-numero">Total (USD)</th>
                 </tr>
               </thead>
@@ -320,7 +407,7 @@
           <div class="cabecera-ticket">
             <div>
               <h2 class="numero-ticket">Nueva Transacción</h2>
-              <p class="subtitulo-seccion">Agrega los artículos y confirma el movimiento</p>
+              <p class="subtitulo-seccion">Venta aplica precio al público; Compra aplica costo de proveedor</p>
             </div>
             <div class="grupo-botones">
               <button type="button" id="btn-cancelar-ticket" class="btn btn-secundario">Cancelar</button>
@@ -335,8 +422,8 @@
               <label for="select-tipo-transaccion">Tipo de operación</label>
               <div class="select-wrap">
                 <select id="select-tipo-transaccion" class="select-control">
-                  <option value="venta">Venta (Salida de stock)</option>
-                  <option value="compra">Compra (Entrada de stock)</option>
+                  <option value="venta">Venta (Salida — Precio público)</option>
+                  <option value="compra">Compra (Entrada — Precio costo)</option>
                 </select>
                 <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                   aria-hidden="true">
@@ -418,11 +505,84 @@
                 <span>IVA (16%):</span>
                 <strong id="lbl-iva-usd">$0.00</strong>
               </div>
+              <div class="fila-total" data-solo-finanzas="true">
+                <span>Ganancia estimada:</span>
+                <strong id="lbl-ganancia-ticket">$0.00</strong>
+              </div>
               <div class="fila-total total-final">
                 <span>Total a pagar</span>
                 <strong id="lbl-total-final">$0.00</strong>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA 5: GESTIÓN DE USUARIOS (SOLO ADMIN) -->
+      <section id="pantalla-usuarios" class="area-trabajo" hidden>
+        <div class="tarjeta-ticket">
+          <div class="cabecera-ticket">
+            <div>
+              <h2>Operadores y Roles</h2>
+              <p class="subtitulo-seccion">Los Cajeros solo facturan ventas y no visualizan costos ni ganancias</p>
+            </div>
+          </div>
+
+          <div id="error-usuario" class="mensaje-error-inline" role="alert" hidden></div>
+
+          <div class="info-transaccion">
+            <div class="campo-formulario">
+              <label for="input-usr-nombre">Nombre del operador</label>
+              <input type="text" id="input-usr-nombre" placeholder="Ej: María Gómez">
+            </div>
+
+            <div class="campo-formulario">
+              <label for="input-usr-usuario">Usuario de acceso</label>
+              <input type="text" id="input-usr-usuario" placeholder="Ej: maria">
+            </div>
+
+            <div class="campo-formulario">
+              <label for="input-usr-pin">PIN (mín. 4 caracteres)</label>
+              <input type="password" id="input-usr-pin" placeholder="••••">
+            </div>
+
+            <div class="campo-formulario">
+              <label for="input-usr-rol">Rol del operador</label>
+              <div class="select-wrap">
+                <select id="input-usr-rol" class="select-control">
+                  <option value="cajero">Cajero (Solo ventas)</option>
+                  <option value="admin">Administrador (Acceso total)</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
+            </div>
+
+            <div id="grupo-usr-caja" class="campo-formulario">
+              <label for="input-usr-caja">Caja asignada</label>
+              <input type="text" id="input-usr-caja" value="Caja 1" placeholder="Ej: Caja 2">
+            </div>
+
+            <div class="campo-formulario alinear-abajo">
+              <button type="button" id="btn-crear-usuario" class="btn btn-primario">Crear usuario</button>
+            </div>
+          </div>
+
+          <div class="contenedor-tabla">
+            <table class="tabla-articulos">
+              <thead>
+                <tr>
+                  <th>Operador</th>
+                  <th>Usuario</th>
+                  <th>Rol</th>
+                  <th>Asignación / Permisos</th>
+                  <th class="celda-numero">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="cuerpo-tabla-usuarios"></tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -466,18 +626,29 @@
         </div>
 
         <div class="campo-formulario">
-          <label id="lbl-input-cantidad" for="input-cantidad">Cantidad inicial (unidades)</label>
+          <label id="lbl-input-cantidad" for="input-cantidad">Stock disponible (unidades)</label>
           <input type="number" id="input-cantidad" placeholder="Ej: 20" min="0" step="1">
         </div>
 
-        <div class="campo-formulario">
-          <label id="lbl-input-precio" for="input-precio">Precio unitario (USD)</label>
-          <input type="number" id="input-precio" step="0.01" placeholder="Ej: 1.50" min="0.01">
+        <div class="grid-precios-modal">
+          <div class="campo-formulario">
+            <label id="lbl-input-precio-compra" for="input-precio-compra">Precio de compra (USD)</label>
+            <input type="number" id="input-precio-compra" step="0.01" placeholder="Ej: 1.00" min="0">
+          </div>
+
+          <div class="campo-formulario">
+            <label id="lbl-input-precio-venta" for="input-precio-venta">Precio de venta (USD)</label>
+            <input type="number" id="input-precio-venta" step="0.01" placeholder="Ej: 1.40" min="0.01">
+          </div>
         </div>
+
+        <p id="preview-margen-producto" class="preview-margen">
+          Ingresa costo y precio de venta para calcular tu ganancia unitaria.
+        </p>
 
         <div class="campo-formulario campo-checkbox">
           <input type="checkbox" id="input-exento-iva">
-          <label for="input-exento-iva">Exento de IVA (Cesta básica)</label>
+          <label for="input-exento-iva">Exento / Precio final sin IVA aparte</label>
         </div>
       </div>
 
@@ -488,7 +659,7 @@
     </div>
   </div>
 
-  <!-- MODAL CONFIRMACIÓN (ELIMINAR / RESTAURAR) -->
+  <!-- MODAL CONFIRMACIÓN -->
   <div id="modal-confirmar" class="modal-fondo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-confirmar"
     hidden>
     <div class="modal-contenido">
@@ -523,10 +694,21 @@
       </div>
 
       <div class="cierre-grid">
-        <div class="cierre-metrica cierre-metrica--principal">
-          <span class="card-etiqueta">Total Ventas del Día (USD)</span>
-          <strong id="cierre-ventas-usd" class="kpi-dominante">$0.00</strong>
+        <div id="cierre-card-ganancia" class="cierre-metrica cierre-metrica--principal" data-solo-finanzas="true">
+          <span class="card-etiqueta">Ganancia Bruta del Día (USD)</span>
+          <strong id="cierre-ganancia-usd" class="kpi-dominante">$0.00</strong>
+          <span id="cierre-ganancia-bs" class="kpi-detalle">Equivalente: Bs 0.00</span>
+        </div>
+
+        <div id="cierre-card-ventas" class="cierre-metrica">
+          <span class="card-etiqueta">Total Ventas del Día</span>
+          <strong id="cierre-ventas-usd" class="kpi-secundario">$0.00</strong>
           <span id="cierre-ventas-bs" class="kpi-detalle">Equivalente: Bs 0.00</span>
+        </div>
+
+        <div id="cierre-card-compras" class="cierre-metrica" data-solo-finanzas="true">
+          <span class="card-etiqueta">Compras / Reposición</span>
+          <strong id="cierre-compras-usd" class="kpi-secundario">$0.00</strong>
         </div>
 
         <div class="cierre-metrica">
@@ -534,13 +716,8 @@
           <strong id="cierre-iva-usd" class="kpi-secundario">$0.00</strong>
         </div>
 
-        <div class="cierre-metrica">
-          <span class="card-etiqueta">Compras / Reposición</span>
-          <strong id="cierre-compras-usd" class="kpi-secundario">$0.00</strong>
-        </div>
-
-        <div class="cierre-metrica cierre-metrica--principal">
-          <span class="card-etiqueta">Balance Neto del Día (Ventas - Compras)</span>
+        <div id="cierre-card-balance" class="cierre-metrica" data-solo-finanzas="true">
+          <span class="card-etiqueta">Balance Neto (Ventas - Compras)</span>
           <strong id="cierre-balance-usd" class="kpi-secundario">$0.00</strong>
           <span id="cierre-balance-bs" class="kpi-detalle">Equivalente: Bs 0.00</span>
         </div>
@@ -553,6 +730,7 @@
               <th>Ticket</th>
               <th>Operación</th>
               <th>Contraparte</th>
+              <th class="celda-numero" data-solo-finanzas="true">Ganancia (USD)</th>
               <th class="celda-numero">Total (USD)</th>
             </tr>
           </thead>
@@ -562,7 +740,9 @@
 
       <div class="grupo-botones modal-acciones">
         <button type="button" id="btn-cerrar-cierre" class="btn btn-secundario">Cerrar</button>
-        <button type="button" id="btn-exportar-cierre-csv" class="btn btn-primario">Exportar CSV (Excel)</button>
+        <button type="button" id="btn-exportar-cierre-csv" class="btn btn-primario" data-solo-finanzas="true">
+          Exportar CSV (Excel)
+        </button>
       </div>
     </div>
   </div>

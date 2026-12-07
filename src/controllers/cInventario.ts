@@ -6,10 +6,12 @@ import { mExportador } from "../models/mExportador.js";
 import { mExportadorCierreCSV } from "../models/mExportadorCierreCSV.js";
 import { mExportadorRespaldoJSON } from "../models/mExportadorRespaldoJSON.js";
 import { mInventario } from "../models/mInventario.js";
+import { mUsuario } from "../models/mUsuario.js";
 
 export class cInventario {
   private modelo: mInventario;
   private vista: iInventario;
+  private usuarioActual: mUsuario | null = null;
   private alSolicitarEdicion: ((codigo: string) => void) | null = null;
 
   constructor(modelo: mInventario, vista: iInventario) {
@@ -23,6 +25,7 @@ export class cInventario {
     this.vista.onProcesarTicket(() => this.procesarTicket());
     this.vista.onCancelarTicket(() => this.cancelarTicket());
     this.vista.onEditarProducto((codigo) => {
+      if (!this.usuarioActual?.puedeGestionarProductos()) return;
       if (this.alSolicitarEdicion) this.alSolicitarEdicion(codigo);
     });
     this.vista.onSolicitarEliminarProducto((codigo) =>
@@ -30,8 +33,11 @@ export class cInventario {
     );
     this.vista.onCambiarFiltrosInventario(() => this.refrescarTablaInventario());
     this.vista.onCambiarFiltrosHistorial(() => this.refrescarTablaHistorial());
+    this.vista.onCambiarPeriodoPanel(() => this.refrescarDashboard());
+    this.vista.onSolicitarBorrarHistorial(() =>
+      this.solicitarBorrarHistorial()
+    );
 
-    // Fase 4: Cierre diario y respaldo polimórficos
     this.vista.onAbrirCierreDiario((fecha) => {
       const cierre = this.modelo.generarCierreDiario(fecha);
       this.vista.abrirCierreDiario(cierre);
@@ -51,6 +57,14 @@ export class cInventario {
     this.alSolicitarEdicion = callback;
   }
 
+  establecerUsuarioActual(usuario: mUsuario | null): void {
+    this.usuarioActual = usuario;
+    if (usuario) {
+      this.vista.aplicarPermisos(usuario);
+      this.refrescarVistas();
+    }
+  }
+
   iniciar(): void {
     this.refrescarVistas();
     void this.cargarTasaBCV();
@@ -68,7 +82,8 @@ export class cInventario {
       filtrados,
       this.modelo.listaProductos.length,
       this.modelo.tasaActualBCV,
-      this.modelo.calcValorTotalInventario()
+      this.modelo.calcCapitalInvertidoInventario(),
+      this.modelo.calcValorVentaInventario()
     );
   }
 
@@ -82,6 +97,41 @@ export class cInventario {
     );
   }
 
+  refrescarDashboard(): void {
+    const periodo = this.vista.obtenerPeriodoPanel();
+    const capitalInvertido = this.modelo.calcCapitalInvertidoInventario();
+    const totalStock = this.modelo.calcTotalArticulos();
+    const alertas = this.modelo.obtenerAlertasStock();
+
+    if (periodo === "hoy") {
+      const hoy = this.modelo.obtenerFechaLocalHoy();
+      const cierreHoy = this.modelo.generarCierreDiario(hoy);
+
+      this.vista.renderizarDashboard(
+        cierreHoy.gananciaBrutaUSD,
+        cierreHoy.totalVentasUSD,
+        cierreHoy.totalComprasUSD,
+        capitalInvertido,
+        totalStock,
+        this.modelo.tasaActualBCV,
+        alertas,
+        "hoy"
+      );
+      return;
+    }
+
+    this.vista.renderizarDashboard(
+      this.modelo.calcGananciaTotalHistoricaUSD(),
+      this.modelo.calcTotalVentasHistoricasUSD(),
+      this.modelo.calcTotalComprasHistoricasUSD(),
+      capitalInvertido,
+      totalStock,
+      this.modelo.tasaActualBCV,
+      alertas,
+      "historico"
+    );
+  }
+
   refrescarVistas(): void {
     this.refrescarTablaInventario();
     this.vista.renderizarSelectProductos(this.modelo.listaProductos);
@@ -91,16 +141,9 @@ export class cInventario {
       this.modelo.tasaActualBCV
     );
     this.refrescarTablaHistorial();
-    this.vista.renderizarDashboard(
-      this.modelo.calcTotalVentasHistoricasUSD(),
-      this.modelo.calcTotalComprasHistoricasUSD(),
-      this.modelo.calcTotalArticulos(),
-      this.modelo.tasaActualBCV,
-      this.modelo.obtenerAlertasStock()
-    );
+    this.refrescarDashboard();
   }
 
-  // Polimorfismo puro: recibe cualquier subclase de mExportador
   private ejecutarExportacion(
     exportador: mExportador,
     mensajeExito: string
@@ -111,6 +154,8 @@ export class cInventario {
   }
 
   private exportarCierreCSV(fecha: string): void {
+    if (!this.usuarioActual?.puedeVerCostosYGanancias()) return;
+
     const cierre = this.modelo.generarCierreDiario(fecha);
     const exportador = new mExportadorCierreCSV({ cierre });
     this.ejecutarExportacion(
@@ -120,6 +165,8 @@ export class cInventario {
   }
 
   private exportarRespaldoJSON(): void {
+    if (!this.usuarioActual?.puedeGestionarRespaldos()) return;
+
     const respaldo = this.modelo.crearObjetoRespaldo();
     const exportador = new mExportadorRespaldoJSON({ respaldo });
     this.ejecutarExportacion(
@@ -129,6 +176,8 @@ export class cInventario {
   }
 
   private solicitarRestauracionRespaldo(contenidoJSON: string): void {
+    if (!this.usuarioActual?.puedeGestionarRespaldos()) return;
+
     this.vista.abrirConfirmacion(
       "Restaurar respaldo",
       "Esta acción reemplazará el inventario y el historial actuales por los datos del archivo JSON seleccionado. ¿Deseas continuar?",
@@ -141,7 +190,31 @@ export class cInventario {
     );
   }
 
+  private solicitarBorrarHistorial(): void {
+    if (!this.usuarioActual?.puedeBorrarHistorial()) return;
+
+    if (this.modelo.historialTransacciones.length === 0) {
+      this.vista.mostrarNotificacion(
+        "El historial de transacciones ya se encuentra vacío."
+      );
+      return;
+    }
+
+    this.vista.abrirConfirmacion(
+      "Limpiar historial de transacciones",
+      "¿Seguro que deseas borrar todas las transacciones registradas? Tu inventario actual no se modificará, las métricas volverán a $0.00 y el próximo registro iniciará en Ticket #1.",
+      () => {
+        const resultado = this.modelo.borrarHistorialTransacciones();
+        this.refrescarVistas();
+        this.vista.mostrarNotificacion(resultado.mensaje);
+      },
+      "Borrar historial"
+    );
+  }
+
   private solicitarEliminacion(codigo: string): void {
+    if (!this.usuarioActual?.puedeGestionarProductos()) return;
+
     const producto = this.modelo.buscarProducto(codigo);
     if (!producto) return;
 
@@ -159,6 +232,16 @@ export class cInventario {
 
   private agregarAlTicket(datos: iDatosAgregarTicket): void {
     this.vista.limpiarErrorTicket();
+
+    if (
+      datos.tipoOperacion === "compra" &&
+      !this.usuarioActual?.puedeRegistrarCompras()
+    ) {
+      this.vista.mostrarErrorTicket(
+        "Tu rol de Cajero solo permite registrar ventas."
+      );
+      return;
+    }
 
     if (!datos.codigo) {
       this.vista.mostrarErrorTicket(

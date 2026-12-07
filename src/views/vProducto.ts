@@ -27,10 +27,15 @@ export class vProducto implements iProducto {
   private inputCantidad = document.getElementById(
     "input-cantidad"
   ) as HTMLInputElement | null;
-  private lblPrecio = document.getElementById("lbl-input-precio");
-  private inputPrecio = document.getElementById(
-    "input-precio"
+  private lblPrecioCompra = document.getElementById("lbl-input-precio-compra");
+  private inputPrecioCompra = document.getElementById(
+    "input-precio-compra"
   ) as HTMLInputElement | null;
+  private lblPrecioVenta = document.getElementById("lbl-input-precio-venta");
+  private inputPrecioVenta = document.getElementById(
+    "input-precio-venta"
+  ) as HTMLInputElement | null;
+  private previewMargen = document.getElementById("preview-margen-producto");
   private inputExentoIVA = document.getElementById(
     "input-exento-iva"
   ) as HTMLInputElement | null;
@@ -63,8 +68,16 @@ export class vProducto implements iProducto {
       }
     });
 
-    this.selectTipo?.addEventListener("change", () =>
-      this.actualizarCamposPorTipo()
+    this.selectTipo?.addEventListener("change", () => {
+      this.actualizarCamposPorTipo();
+      this.actualizarPreviewMargen();
+    });
+
+    this.inputPrecioCompra?.addEventListener("input", () =>
+      this.actualizarPreviewMargen()
+    );
+    this.inputPrecioVenta?.addEventListener("input", () =>
+      this.actualizarPreviewMargen()
     );
   }
 
@@ -86,11 +99,52 @@ export class vProducto implements iProducto {
       this.inputCantidad.placeholder = esPeso ? "Ej: 5.50" : "Ej: 20";
     }
 
-    if (this.lblPrecio) {
-      this.lblPrecio.textContent = esPeso
-        ? "Precio por kilogramo (USD)"
-        : "Precio unitario (USD)";
+    if (this.lblPrecioCompra) {
+      this.lblPrecioCompra.textContent = esPeso
+        ? "Costo por kg (USD)"
+        : "Precio de compra (USD)";
     }
+
+    if (this.lblPrecioVenta) {
+      this.lblPrecioVenta.textContent = esPeso
+        ? "Venta por kg (USD)"
+        : "Precio de venta (USD)";
+    }
+  }
+
+  private actualizarPreviewMargen(): void {
+    if (!this.previewMargen) return;
+
+    const compra = parseFloat(this.inputPrecioCompra?.value ?? "");
+    const venta = parseFloat(this.inputPrecioVenta?.value ?? "");
+    const unidad = this.selectTipo?.value === "peso" ? "kg" : "und";
+
+    if (Number.isNaN(compra) || Number.isNaN(venta)) {
+      this.previewMargen.textContent =
+        "Ingresa costo y precio de venta para calcular tu ganancia unitaria.";
+      this.previewMargen.classList.remove("es-advertencia");
+      return;
+    }
+
+    const ganancia = +(venta - compra).toFixed(2);
+    const porcentaje =
+      compra > 0 ? +((ganancia / compra) * 100).toFixed(1) : 0;
+
+    if (ganancia <= 0) {
+      const signo = ganancia < 0 ? "-" : "";
+      this.previewMargen.textContent = `Aviso: el precio de venta no supera el costo (${signo}$${Math.abs(
+        ganancia
+      ).toFixed(2)} / ${unidad}).`;
+      this.previewMargen.classList.add("es-advertencia");
+      return;
+    }
+
+    const textoPorcentaje =
+      compra > 0 ? ` (+${porcentaje.toFixed(1)}% sobre costo)` : "";
+    this.previewMargen.textContent = `Ganancia estimada: $${ganancia.toFixed(
+      2
+    )} / ${unidad}${textoPorcentaje}`;
+    this.previewMargen.classList.remove("es-advertencia");
   }
 
   onGuardar(
@@ -104,7 +158,8 @@ export class vProducto implements iProducto {
         {
           nombre: this.inputNombre?.value.trim() ?? "",
           cantidad: parseFloat(this.inputCantidad?.value ?? ""),
-          precioUSD: parseFloat(this.inputPrecio?.value ?? ""),
+          precioCompraUSD: parseFloat(this.inputPrecioCompra?.value ?? ""),
+          precioVentaUSD: parseFloat(this.inputPrecioVenta?.value ?? ""),
           tipo,
           esExentoIVA: Boolean(this.inputExentoIVA?.checked),
           pesoMinimoKg: parseFloat(this.inputPesoMinimo?.value ?? "0.05"),
@@ -146,14 +201,18 @@ export class vProducto implements iProducto {
     if (this.inputCantidad) {
       this.inputCantidad.value = String(producto.cantidad);
     }
-    if (this.inputPrecio) {
-      this.inputPrecio.value = String(producto.precioUSD);
+    if (this.inputPrecioCompra) {
+      this.inputPrecioCompra.value = String(producto.precioCompraUSD);
+    }
+    if (this.inputPrecioVenta) {
+      this.inputPrecioVenta.value = String(producto.precioVentaUSD);
     }
     if (this.inputExentoIVA) {
       this.inputExentoIVA.checked = producto.esExentoIVA;
     }
 
     this.actualizarCamposPorTipo();
+    this.actualizarPreviewMargen();
     if (this.modal) this.modal.hidden = false;
     this.inputNombre?.focus();
   }
@@ -167,11 +226,13 @@ export class vProducto implements iProducto {
   limpiar(): void {
     if (this.inputNombre) this.inputNombre.value = "";
     if (this.inputCantidad) this.inputCantidad.value = "";
-    if (this.inputPrecio) this.inputPrecio.value = "";
+    if (this.inputPrecioCompra) this.inputPrecioCompra.value = "";
+    if (this.inputPrecioVenta) this.inputPrecioVenta.value = "";
     if (this.selectTipo) this.selectTipo.value = "unidad";
     if (this.inputPesoMinimo) this.inputPesoMinimo.value = "0.05";
     if (this.inputExentoIVA) this.inputExentoIVA.checked = false;
     this.actualizarCamposPorTipo();
+    this.actualizarPreviewMargen();
     this.limpiarError();
   }
 

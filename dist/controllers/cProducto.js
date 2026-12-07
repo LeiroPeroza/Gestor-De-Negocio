@@ -22,8 +22,12 @@ export class cProducto {
             this.vista.mostrarError("Ingresa el nombre del artículo antes de guardar.");
             return;
         }
-        if (Number.isNaN(datos.precioUSD) || datos.precioUSD <= 0) {
-            this.vista.mostrarError("El precio en USD debe ser mayor a cero.");
+        if (Number.isNaN(datos.precioCompraUSD) || datos.precioCompraUSD < 0) {
+            this.vista.mostrarError("El precio de compra (costo) debe ser un número mayor o igual a 0.");
+            return;
+        }
+        if (Number.isNaN(datos.precioVentaUSD) || datos.precioVentaUSD <= 0) {
+            this.vista.mostrarError("El precio de venta en USD debe ser mayor a cero.");
             return;
         }
         if (datos.tipo === "peso" &&
@@ -37,7 +41,8 @@ export class cProducto {
                 codigo,
                 nombre: datos.nombre,
                 cantidad: datos.cantidad,
-                precioUSD: datos.precioUSD,
+                precioCompraUSD: datos.precioCompraUSD,
+                precioVentaUSD: datos.precioVentaUSD,
                 esExentoIVA: datos.esExentoIVA,
                 pesoMinimoKg: datos.pesoMinimoKg,
             })
@@ -45,7 +50,8 @@ export class cProducto {
                 codigo,
                 nombre: datos.nombre,
                 cantidad: datos.cantidad,
-                precioUSD: datos.precioUSD,
+                precioCompraUSD: datos.precioCompraUSD,
+                precioVentaUSD: datos.precioVentaUSD,
                 esExentoIVA: datos.esExentoIVA,
             });
         if (!producto.validarCantidad(datos.cantidad, true)) {
@@ -69,6 +75,6 @@ export class cProducto {
         this.modelo.agregarProducto(producto);
         this.vista.limpiar();
         this.vista.cerrar();
-        this.alGuardar(`Producto "${producto.nombre}" agregado al inventario (${producto.etiquetaFiscal()}).`);
+        this.alGuardar(`Producto "${producto.nombre}" agregado (Costo $${producto.precioCompraUSD.toFixed(2)} / Venta $${producto.precioVentaUSD.toFixed(2)}).`);
     }
 }

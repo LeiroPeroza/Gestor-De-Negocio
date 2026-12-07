@@ -3,13 +3,21 @@ export class mProducto {
     _codigo;
     _nombre;
     _cantidad;
-    _precioUSD;
+    _precioCompraUSD;
+    _precioVentaUSD;
     _esExentoIVA;
-    constructor({ codigo, nombre, cantidad, precioUSD, esExentoIVA = false, }) {
+    constructor({ codigo, nombre, cantidad, precioCompraUSD, precioVentaUSD, esExentoIVA = false, }) {
         this._codigo = codigo.trim();
         this._nombre = nombre.trim();
         this._cantidad = +cantidad < 0 || Number.isNaN(+cantidad) ? 0 : +cantidad;
-        this._precioUSD = +precioUSD < 0 || Number.isNaN(+precioUSD) ? 0 : +precioUSD;
+        this._precioCompraUSD =
+            +precioCompraUSD < 0 || Number.isNaN(+precioCompraUSD)
+                ? 0
+                : +precioCompraUSD;
+        this._precioVentaUSD =
+            +precioVentaUSD < 0 || Number.isNaN(+precioVentaUSD)
+                ? 0
+                : +precioVentaUSD;
         this._esExentoIVA = Boolean(esExentoIVA);
     }
     set codigo(valor) {
@@ -31,12 +39,19 @@ export class mProducto {
     get cantidad() {
         return this._cantidad;
     }
-    set precioUSD(valor) {
+    set precioCompraUSD(valor) {
         const numero = +valor;
-        this._precioUSD = Number.isNaN(numero) || numero < 0 ? 0 : numero;
+        this._precioCompraUSD = Number.isNaN(numero) || numero < 0 ? 0 : numero;
     }
-    get precioUSD() {
-        return this._precioUSD;
+    get precioCompraUSD() {
+        return this._precioCompraUSD;
+    }
+    set precioVentaUSD(valor) {
+        const numero = +valor;
+        this._precioVentaUSD = Number.isNaN(numero) || numero < 0 ? 0 : numero;
+    }
+    get precioVentaUSD() {
+        return this._precioVentaUSD;
     }
     set esExentoIVA(valor) {
         this._esExentoIVA = Boolean(valor);
@@ -53,15 +68,31 @@ export class mProducto {
     calcIVA(subtotalUSD) {
         return +(subtotalUSD * this.tasaIVA()).toFixed(2);
     }
-    calcTotalConIVA(cantidadOperacion) {
-        const subtotal = this.calcSubtotalUSD(cantidadOperacion);
-        return +(subtotal + this.calcIVA(subtotal)).toFixed(2);
+    calcPrecioCompraBs(tasaBCV) {
+        return +(this._precioCompraUSD * tasaBCV).toFixed(2);
     }
-    calcPrecioBs(tasaBCV) {
-        return +(this._precioUSD * tasaBCV).toFixed(2);
+    calcPrecioVentaBs(tasaBCV) {
+        return +(this._precioVentaUSD * tasaBCV).toFixed(2);
     }
-    calcValorStockUSD() {
-        return this.calcSubtotalUSD(this._cantidad);
+    calcGananciaUnitariaUSD() {
+        return +(this._precioVentaUSD - this._precioCompraUSD).toFixed(2);
+    }
+    calcPorcentajeGanancia() {
+        if (this._precioCompraUSD <= 0)
+            return 0;
+        return +(((this._precioVentaUSD - this._precioCompraUSD) / this._precioCompraUSD) *
+            100).toFixed(1);
+    }
+    calcCostoStockUSD() {
+        return this.calcSubtotalPorOperacionUSD(this._cantidad, "compra");
+    }
+    calcValorVentaStockUSD() {
+        return this.calcSubtotalPorOperacionUSD(this._cantidad, "venta");
+    }
+    calcGananciaOperacionUSD(cantidadOperacion, tipoOperacion) {
+        if (tipoOperacion === "compra")
+            return 0;
+        return +(this.calcGananciaUnitariaUSD() * cantidadOperacion).toFixed(2);
     }
     tieneStockBajo() {
         return this._cantidad < this.stockMinimoAlerta();

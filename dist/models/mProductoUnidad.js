@@ -1,11 +1,12 @@
 import { mProducto } from "./mProducto.js";
 export class mProductoUnidad extends mProducto {
-    constructor({ codigo, nombre, cantidad, precioUSD, esExentoIVA = false, }) {
+    constructor({ codigo, nombre, cantidad, precioCompraUSD, precioVentaUSD, esExentoIVA = false, }) {
         super({
             codigo,
             nombre,
             cantidad: Math.trunc(+cantidad),
-            precioUSD,
+            precioCompraUSD,
+            precioVentaUSD,
             esExentoIVA,
         });
     }
@@ -23,8 +24,9 @@ export class mProductoUnidad extends mProducto {
             return false;
         return permitirCero ? cantidad >= 0 : cantidad > 0;
     }
-    calcSubtotalUSD(cantidadOperacion) {
-        return +(this._precioUSD * cantidadOperacion).toFixed(2);
+    calcSubtotalPorOperacionUSD(cantidadOperacion, tipoOperacion) {
+        const precio = tipoOperacion === "compra" ? this._precioCompraUSD : this._precioVentaUSD;
+        return +(precio * cantidadOperacion).toFixed(2);
     }
     formatearCantidad(cantidad = this._cantidad) {
         return `${Math.trunc(cantidad)} und`;
@@ -34,7 +36,8 @@ export class mProductoUnidad extends mProducto {
             codigo: this._codigo,
             nombre: this._nombre,
             cantidad: Math.trunc(this._cantidad),
-            precioUSD: this._precioUSD,
+            precioCompraUSD: this._precioCompraUSD,
+            precioVentaUSD: this._precioVentaUSD,
             tipo: this.tipo(),
             esExentoIVA: this._esExentoIVA,
         };

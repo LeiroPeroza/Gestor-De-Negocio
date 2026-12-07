@@ -13,6 +13,7 @@ export abstract class mTransaccion {
   protected _subtotalUSD: number;
   protected _ivaUSD: number;
   protected _totalUSD: number;
+  protected _gananciaUSD: number;
   protected _detalle: string[];
 
   constructor({
@@ -23,6 +24,7 @@ export abstract class mTransaccion {
     subtotalUSD,
     ivaUSD,
     totalUSD,
+    gananciaUSD = 0,
     detalle,
   }: {
     ticket: string;
@@ -32,6 +34,7 @@ export abstract class mTransaccion {
     subtotalUSD: number;
     ivaUSD: number;
     totalUSD: number;
+    gananciaUSD?: number;
     detalle: string[];
   }) {
     this._ticket = ticket.trim();
@@ -41,6 +44,7 @@ export abstract class mTransaccion {
     this._subtotalUSD = +subtotalUSD;
     this._ivaUSD = +ivaUSD;
     this._totalUSD = +totalUSD;
+    this._gananciaUSD = +gananciaUSD;
     this._detalle = [...detalle];
   }
 
@@ -72,15 +76,19 @@ export abstract class mTransaccion {
     return this._totalUSD;
   }
 
+  get gananciaUSD(): number {
+    return this._gananciaUSD;
+  }
+
   get detalle(): string[] {
     return this._detalle;
   }
 
-  // Métodos polimórficos obligatorios
   abstract tipo(): TipoTransaccion;
   abstract etiquetaTipo(): string;
   abstract impactoVentasUSD(): number;
   abstract impactoComprasUSD(): number;
+  abstract impactoGananciaUSD(): number;
   abstract aplicarAlInventario(
     items: iItemCarrito[],
     buscarProducto: (codigo: string) => mProducto | undefined
