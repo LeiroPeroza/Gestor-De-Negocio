@@ -70,22 +70,22 @@ export class cProducto {
     const producto: mProducto =
       datos.tipo === "peso"
         ? new mProductoPeso({
-            codigo,
-            nombre: datos.nombre,
-            cantidad: datos.cantidad,
-            precioCompraUSD: datos.precioCompraUSD,
-            precioVentaUSD: datos.precioVentaUSD,
-            esExentoIVA: datos.esExentoIVA,
-            pesoMinimoKg: datos.pesoMinimoKg,
-          })
+          codigo,
+          nombre: datos.nombre,
+          cantidad: datos.cantidad,
+          precioCompraUSD: datos.precioCompraUSD,
+          precioVentaUSD: datos.precioVentaUSD,
+          esExentoIVA: datos.esExentoIVA,
+          pesoMinimoKg: datos.pesoMinimoKg,
+        })
         : new mProductoUnidad({
-            codigo,
-            nombre: datos.nombre,
-            cantidad: datos.cantidad,
-            precioCompraUSD: datos.precioCompraUSD,
-            precioVentaUSD: datos.precioVentaUSD,
-            esExentoIVA: datos.esExentoIVA,
-          });
+          codigo,
+          nombre: datos.nombre,
+          cantidad: datos.cantidad,
+          precioCompraUSD: datos.precioCompraUSD,
+          precioVentaUSD: datos.precioVentaUSD,
+          esExentoIVA: datos.esExentoIVA,
+        });
 
     if (!producto.validarCantidad(datos.cantidad, true)) {
       const msg =

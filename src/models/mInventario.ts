@@ -559,6 +559,24 @@ export class mInventario {
     this._carritoActual = [];
   }
 
+  borrarHistorialTransacciones(): { ok: boolean; mensaje: string } {
+    if (this._historialTransacciones.length === 0) {
+      return {
+        ok: false,
+        mensaje: "El historial de transacciones ya se encuentra vacío.",
+      };
+    }
+
+    const eliminados = this._historialTransacciones.length;
+    this._historialTransacciones = [];
+    this.guardarHistorialEnStorage();
+
+    return {
+      ok: true,
+      mensaje: `Se eliminaron ${eliminados} movimientos del historial. El próximo registro iniciará en Ticket #1.`,
+    };
+  }
+
   procesarTicket(encabezado: iDatosEncabezadoTicket): {
     ok: boolean;
     mensaje: string;
@@ -609,8 +627,7 @@ export class mInventario {
     const numeroTicket = this.generarNumeroTicket();
     const detalle = this._carritoActual.map(
       (item) =>
-        `${item.nombre} x${item.cantidad} ${item.unidad} (${
-          item.tipoOperacion === "compra" ? "Compra" : "Venta"
+        `${item.nombre} x${item.cantidad} ${item.unidad} (${item.tipoOperacion === "compra" ? "Compra" : "Venta"
         })`
     );
 

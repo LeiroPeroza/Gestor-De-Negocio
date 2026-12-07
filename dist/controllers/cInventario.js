@@ -3,6 +3,7 @@ import { mExportadorRespaldoJSON } from "../models/mExportadorRespaldoJSON.js";
 export class cInventario {
     modelo;
     vista;
+    usuarioActual = null;
     alSolicitarEdicion = null;
     constructor(modelo, vista) {
         this.modelo = modelo;
@@ -12,12 +13,16 @@ export class cInventario {
         this.vista.onProcesarTicket(() => this.procesarTicket());
         this.vista.onCancelarTicket(() => this.cancelarTicket());
         this.vista.onEditarProducto((codigo) => {
+            if (!this.usuarioActual?.puedeGestionarProductos())
+                return;
             if (this.alSolicitarEdicion)
                 this.alSolicitarEdicion(codigo);
         });
         this.vista.onSolicitarEliminarProducto((codigo) => this.solicitarEliminacion(codigo));
         this.vista.onCambiarFiltrosInventario(() => this.refrescarTablaInventario());
         this.vista.onCambiarFiltrosHistorial(() => this.refrescarTablaHistorial());
+        this.vista.onCambiarPeriodoPanel(() => this.refrescarDashboard());
+        this.vista.onSolicitarBorrarHistorial(() => this.solicitarBorrarHistorial());
         this.vista.onAbrirCierreDiario((fecha) => {
             const cierre = this.modelo.generarCierreDiario(fecha);
             this.vista.abrirCierreDiario(cierre);
@@ -32,6 +37,13 @@ export class cInventario {
     }
     registrarEditorProducto(callback) {
         this.alSolicitarEdicion = callback;
+    }
+    establecerUsuarioActual(usuario) {
+        this.usuarioActual = usuario;
+        if (usuario) {
+            this.vista.aplicarPermisos(usuario);
+            this.refrescarVistas();
+        }
     }
     iniciar() {
         this.refrescarVistas();
@@ -50,12 +62,25 @@ export class cInventario {
         const filtrados = this.modelo.filtrarHistorial(filtros);
         this.vista.renderizarHistorial(filtrados, this.modelo.historialTransacciones.length);
     }
+    refrescarDashboard() {
+        const periodo = this.vista.obtenerPeriodoPanel();
+        const capitalInvertido = this.modelo.calcCapitalInvertidoInventario();
+        const totalStock = this.modelo.calcTotalArticulos();
+        const alertas = this.modelo.obtenerAlertasStock();
+        if (periodo === "hoy") {
+            const hoy = this.modelo.obtenerFechaLocalHoy();
+            const cierreHoy = this.modelo.generarCierreDiario(hoy);
+            this.vista.renderizarDashboard(cierreHoy.gananciaBrutaUSD, cierreHoy.totalVentasUSD, cierreHoy.totalComprasUSD, capitalInvertido, totalStock, this.modelo.tasaActualBCV, alertas, "hoy");
+            return;
+        }
+        this.vista.renderizarDashboard(this.modelo.calcGananciaTotalHistoricaUSD(), this.modelo.calcTotalVentasHistoricasUSD(), this.modelo.calcTotalComprasHistoricasUSD(), capitalInvertido, totalStock, this.modelo.tasaActualBCV, alertas, "historico");
+    }
     refrescarVistas() {
         this.refrescarTablaInventario();
         this.vista.renderizarSelectProductos(this.modelo.listaProductos);
         this.vista.renderizarCarrito(this.modelo.carritoActual, this.modelo.calcResumenCarrito(), this.modelo.tasaActualBCV);
         this.refrescarTablaHistorial();
-        this.vista.renderizarDashboard(this.modelo.calcGananciaTotalHistoricaUSD(), this.modelo.calcTotalVentasHistoricasUSD(), this.modelo.calcTotalComprasHistoricasUSD(), this.modelo.calcCapitalInvertidoInventario(), this.modelo.calcTotalArticulos(), this.modelo.tasaActualBCV, this.modelo.obtenerAlertasStock());
+        this.refrescarDashboard();
     }
     ejecutarExportacion(exportador, mensajeExito) {
         const archivo = exportador.generarArchivo();
@@ -63,23 +88,44 @@ export class cInventario {
         this.vista.mostrarNotificacion(mensajeExito);
     }
     exportarCierreCSV(fecha) {
+        if (!this.usuarioActual?.puedeVerCostosYGanancias())
+            return;
         const cierre = this.modelo.generarCierreDiario(fecha);
         const exportador = new mExportadorCierreCSV({ cierre });
         this.ejecutarExportacion(exportador, `Cierre diario del ${cierre.fecha} exportado a CSV.`);
     }
     exportarRespaldoJSON() {
+        if (!this.usuarioActual?.puedeGestionarRespaldos())
+            return;
         const respaldo = this.modelo.crearObjetoRespaldo();
         const exportador = new mExportadorRespaldoJSON({ respaldo });
         this.ejecutarExportacion(exportador, `Respaldo completo generado (${respaldo.productos.length} artículos y ${respaldo.historialTransacciones.length} transacciones).`);
     }
     solicitarRestauracionRespaldo(contenidoJSON) {
+        if (!this.usuarioActual?.puedeGestionarRespaldos())
+            return;
         this.vista.abrirConfirmacion("Restaurar respaldo", "Esta acción reemplazará el inventario y el historial actuales por los datos del archivo JSON seleccionado. ¿Deseas continuar?", () => {
             const resultado = this.modelo.restaurarDesdeRespaldoJSON(contenidoJSON);
             this.refrescarVistas();
             this.vista.mostrarNotificacion(resultado.mensaje);
         }, "Restaurar respaldo");
     }
+    solicitarBorrarHistorial() {
+        if (!this.usuarioActual?.puedeBorrarHistorial())
+            return;
+        if (this.modelo.historialTransacciones.length === 0) {
+            this.vista.mostrarNotificacion("El historial de transacciones ya se encuentra vacío.");
+            return;
+        }
+        this.vista.abrirConfirmacion("Limpiar historial de transacciones", "¿Seguro que deseas borrar todas las transacciones registradas? Tu inventario actual no se modificará, las métricas volverán a $0.00 y el próximo registro iniciará en Ticket #1.", () => {
+            const resultado = this.modelo.borrarHistorialTransacciones();
+            this.refrescarVistas();
+            this.vista.mostrarNotificacion(resultado.mensaje);
+        }, "Borrar historial");
+    }
     solicitarEliminacion(codigo) {
+        if (!this.usuarioActual?.puedeGestionarProductos())
+            return;
         const producto = this.modelo.buscarProducto(codigo);
         if (!producto)
             return;
@@ -91,6 +137,11 @@ export class cInventario {
     }
     agregarAlTicket(datos) {
         this.vista.limpiarErrorTicket();
+        if (datos.tipoOperacion === "compra" &&
+            !this.usuarioActual?.puedeRegistrarCompras()) {
+            this.vista.mostrarErrorTicket("Tu rol de Cajero solo permite registrar ventas.");
+            return;
+        }
         if (!datos.codigo) {
             this.vista.mostrarErrorTicket("Selecciona un artículo de la lista para agregarlo al ticket.");
             return;

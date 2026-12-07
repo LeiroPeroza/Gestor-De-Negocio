@@ -405,6 +405,21 @@ export class mInventario {
     limpiarCarrito() {
         this._carritoActual = [];
     }
+    borrarHistorialTransacciones() {
+        if (this._historialTransacciones.length === 0) {
+            return {
+                ok: false,
+                mensaje: "El historial de transacciones ya se encuentra vacío.",
+            };
+        }
+        const eliminados = this._historialTransacciones.length;
+        this._historialTransacciones = [];
+        this.guardarHistorialEnStorage();
+        return {
+            ok: true,
+            mensaje: `Se eliminaron ${eliminados} movimientos del historial. El próximo registro iniciará en Ticket #1.`,
+        };
+    }
     procesarTicket(encabezado) {
         if (this._carritoActual.length === 0) {
             return {

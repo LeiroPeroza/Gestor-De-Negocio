@@ -1,5 +1,6 @@
 import { mProducto } from "../models/mProducto.js";
 import { mTransaccion } from "../models/mTransaccion.js";
+import { mUsuario } from "../models/mUsuario.js";
 import { iArchivoExportado, iCierreDiario } from "./iExportacion.js";
 import { iFiltrosInventario } from "./iProducto.js";
 import {
@@ -10,8 +11,14 @@ import {
   TipoOperacion,
 } from "./iTransaccion.js";
 
-export type PantallaApp = "panel" | "inventario" | "historial" | "ticket";
+export type PantallaApp =
+  | "panel"
+  | "inventario"
+  | "historial"
+  | "ticket"
+  | "usuarios";
 export type EstadoTasaBCV = "cargando" | "ok" | "offline";
+export type PeriodoPanel = "hoy" | "historico";
 
 export interface iDatosAgregarTicket {
   codigo: string;
@@ -21,10 +28,12 @@ export interface iDatosAgregarTicket {
 
 export interface iInventario {
   mostrarPantalla(pantalla: PantallaApp): void;
+  aplicarPermisos(usuario: mUsuario): void;
   actualizarTasaBCV(texto: string, estado: EstadoTasaBCV): void;
   obtenerEncabezadoTicket(): iDatosEncabezadoTicket;
   obtenerFiltrosInventario(): iFiltrosInventario;
   obtenerFiltrosHistorial(): iFiltrosHistorial;
+  obtenerPeriodoPanel(): PeriodoPanel;
 
   renderizarTabla(
     productosVisibles: mProducto[],
@@ -44,13 +53,14 @@ export interface iInventario {
     totalHistorial: number
   ): void;
   renderizarDashboard(
-    gananciaTotalUSD: number,
+    gananciaUSD: number,
     totalVentasUSD: number,
     totalComprasUSD: number,
     capitalInvertidoUSD: number,
     totalStock: number,
     tasaBCV: number,
-    alertas: mProducto[]
+    alertas: mProducto[],
+    periodo: PeriodoPanel
   ): void;
 
   reiniciarFormularioTicket(): void;
@@ -79,6 +89,8 @@ export interface iInventario {
   onSolicitarEliminarProducto(callback: (codigo: string) => void): void;
   onCambiarFiltrosInventario(callback: () => void): void;
   onCambiarFiltrosHistorial(callback: () => void): void;
+  onCambiarPeriodoPanel(callback: () => void): void;
+  onSolicitarBorrarHistorial(callback: () => void): void;
   onAbrirCierreDiario(callback: (fecha: string) => void): void;
   onCambiarFechaCierre(callback: (fecha: string) => void): void;
   onExportarCierreCSV(callback: (fecha: string) => void): void;
