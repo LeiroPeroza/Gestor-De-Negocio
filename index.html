@@ -11,35 +11,99 @@
 
 <body>
   <!-- PANTALLA DE INICIO DE SESIÓN -->
+ <!-- PANTALLA DE ACCESO (LOGIN / CONFIGURACIÓN INICIAL SIN CLAVES EXPUESTAS) -->
   <div id="pantalla-login" class="pantalla-login" role="dialog" aria-modal="true" aria-labelledby="titulo-login">
     <div class="login-tarjeta">
-      <div class="login-cabecera">
-        <span class="card-etiqueta">Mi Negocio — Control de Bodega</span>
-        <h2 id="titulo-login">Iniciar Sesión</h2>
-        <p class="subtitulo-seccion">Ingresa con tu usuario y PIN asignado</p>
-      </div>
 
-      <div id="error-login" class="mensaje-error-inline" role="alert" hidden></div>
-
-      <form id="form-login" class="login-formulario" novalidate>
-        <div class="campo-formulario">
-          <label for="login-usuario">Usuario</label>
-          <input type="text" id="login-usuario" autocomplete="username" placeholder="Ej: cajero">
+      <!-- BLOQUE 1: INICIO DE SESIÓN -->
+      <div id="bloque-login" class="login-bloque">
+        <div class="login-cabecera">
+          <span class="card-etiqueta">Mi Negocio — Control de Bodega</span>
+          <h2 id="titulo-login">Iniciar Sesión</h2>
+          <p class="subtitulo-seccion">Ingresa con tu usuario y PIN asignado</p>
         </div>
 
-        <div class="campo-formulario">
-          <label for="login-pin">PIN de acceso</label>
-          <input type="password" id="login-pin" autocomplete="current-password" placeholder="••••">
+        <div id="error-login" class="mensaje-error-inline" role="alert" hidden></div>
+
+        <form id="form-login" class="login-formulario" novalidate>
+          <div class="campo-formulario">
+            <label for="login-usuario">Usuario</label>
+            <input type="text" id="login-usuario" autocomplete="username" placeholder="Ingresa tu usuario">
+          </div>
+
+          <div class="campo-formulario">
+            <label for="login-pin">PIN de acceso</label>
+            <div class="password-wrap">
+              <input type="password" id="login-pin" autocomplete="current-password" placeholder="••••">
+              <button type="button" class="btn-toggle-pin" data-toggle-password="login-pin" aria-label="Mostrar PIN"
+                aria-pressed="false">
+                <svg class="icono-ojo icono-ojo-abrir" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg class="icono-ojo icono-ojo-ocultar" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" aria-hidden="true" hidden>
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="btn-ingresar" class="btn btn-primario">Ingresar</button>
+        </form>
+      </div>
+
+      <!-- BLOQUE 2: CONFIGURACIÓN INICIAL (SOLO EN PRIMER USO) -->
+      <div id="bloque-setup-admin" class="login-bloque" hidden>
+        <div class="login-cabecera">
+          <span class="card-etiqueta">Configuración inicial</span>
+          <h2>Crear Administrador</h2>
+          <p class="subtitulo-seccion">Define la cuenta principal privada de tu negocio</p>
         </div>
 
-        <button type="submit" id="btn-ingresar" class="btn btn-primario">Ingresar</button>
-      </form>
+        <div id="error-setup" class="mensaje-error-inline" role="alert" hidden></div>
 
-      <div class="login-ayuda">
-        <span>Accesos iniciales por defecto:</span>
-        <span><strong>Administrador:</strong> leiro / PIN 1234</span>
-        <span><strong>Cajero:</strong> cajero / PIN 0000</span>
+        <form id="form-setup-admin" class="login-formulario" novalidate>
+          <div class="campo-formulario">
+            <label for="setup-nombre">Tu nombre</label>
+            <input type="text" id="setup-nombre" placeholder="Ej: Leiro Peroza">
+          </div>
+
+          <div class="campo-formulario">
+            <label for="setup-usuario">Usuario de acceso</label>
+            <input type="text" id="setup-usuario" autocomplete="username" placeholder="Ej: admin">
+          </div>
+
+          <div class="campo-formulario">
+            <label for="setup-pin">PIN privado (mín. 4 caracteres)</label>
+            <div class="password-wrap">
+              <input type="password" id="setup-pin" autocomplete="new-password" placeholder="••••">
+              <button type="button" class="btn-toggle-pin" data-toggle-password="setup-pin" aria-label="Mostrar PIN"
+                aria-pressed="false">
+                <svg class="icono-ojo icono-ojo-abrir" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg class="icono-ojo icono-ojo-ocultar" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" aria-hidden="true" hidden>
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="btn-guardar-setup" class="btn btn-primario">
+            Guardar y comenzar
+          </button>
+        </form>
       </div>
+
     </div>
   </div>
 
@@ -519,6 +583,7 @@
       </section>
 
       <!-- PANTALLA 5: GESTIÓN DE USUARIOS (SOLO ADMIN) -->
+      <!-- PANTALLA 5: GESTIÓN DE USUARIOS (SOLO ADMIN) -->
       <section id="pantalla-usuarios" class="area-trabajo" hidden>
         <div class="tarjeta-ticket">
           <div class="cabecera-ticket">
@@ -543,7 +608,23 @@
 
             <div class="campo-formulario">
               <label for="input-usr-pin">PIN (mín. 4 caracteres)</label>
-              <input type="password" id="input-usr-pin" placeholder="••••">
+              <div class="password-wrap">
+                <input type="password" id="input-usr-pin" placeholder="••••">
+                <button type="button" class="btn-toggle-pin" data-toggle-password="input-usr-pin"
+                  aria-label="Mostrar PIN" aria-pressed="false">
+                  <svg class="icono-ojo icono-ojo-abrir" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <svg class="icono-ojo icono-ojo-ocultar" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" aria-hidden="true" hidden>
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                </button>
+              </div>
             </div>
 
             <div class="campo-formulario">
@@ -583,6 +664,64 @@
               </thead>
               <tbody id="cuerpo-tabla-usuarios"></tbody>
             </table>
+          </div>
+
+          <!-- CAMBIAR MI PIN -->
+          <div class="cabecera-ticket cabecera-secundaria">
+            <div>
+              <h3>Cambiar mi PIN de acceso</h3>
+              <p class="subtitulo-seccion">Actualiza la clave del operador que tiene la sesión abierta</p>
+            </div>
+          </div>
+
+          <div id="error-cambio-pin" class="mensaje-error-inline" role="alert" hidden></div>
+
+          <div class="info-transaccion">
+            <div class="campo-formulario">
+              <label for="input-pin-actual">PIN actual</label>
+              <div class="password-wrap">
+                <input type="password" id="input-pin-actual" placeholder="••••">
+                <button type="button" class="btn-toggle-pin" data-toggle-password="input-pin-actual"
+                  aria-label="Mostrar PIN" aria-pressed="false">
+                  <svg class="icono-ojo icono-ojo-abrir" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <svg class="icono-ojo icono-ojo-ocultar" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" aria-hidden="true" hidden>
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="campo-formulario">
+              <label for="input-pin-nuevo">Nuevo PIN (mín. 4 caracteres)</label>
+              <div class="password-wrap">
+                <input type="password" id="input-pin-nuevo" placeholder="••••">
+                <button type="button" class="btn-toggle-pin" data-toggle-password="input-pin-nuevo"
+                  aria-label="Mostrar PIN" aria-pressed="false">
+                  <svg class="icono-ojo icono-ojo-abrir" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <svg class="icono-ojo icono-ojo-ocultar" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" aria-hidden="true" hidden>
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="campo-formulario alinear-abajo">
+              <button type="button" id="btn-cambiar-pin" class="btn btn-secundario">Actualizar PIN</button>
+            </div>
           </div>
         </div>
       </section>

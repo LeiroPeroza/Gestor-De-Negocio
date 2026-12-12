@@ -7,11 +7,19 @@ export class cUsuario {
         this.vista = vista;
         this.callbacks = callbacks;
         this.vista.onLogin((credenciales) => this.manejarLogin(credenciales));
+        this.vista.onConfigurarAdminInicial((datos) => this.manejarConfiguracionInicial(datos));
         this.vista.onLogout(() => this.manejarLogout());
         this.vista.onCrearUsuario((datos) => this.manejarCrearUsuario(datos));
+        this.vista.onCambiarMiPin((pinActual, pinNuevo) => this.manejarCambioPin(pinActual, pinNuevo));
         this.vista.onSolicitarEliminarUsuario((id) => this.solicitarEliminarUsuario(id));
     }
     iniciar() {
+        if (this.gestor.requiereConfiguracionInicial()) {
+            this.vista.actualizarBarraSesion(null);
+            this.vista.mostrarConfiguracionInicial();
+            this.callbacks.alCambiarSesion(null);
+            return;
+        }
         const actual = this.gestor.usuarioActual;
         if (actual) {
             this.vista.ocultarLogin();
@@ -23,6 +31,20 @@ export class cUsuario {
         this.vista.actualizarBarraSesion(null);
         this.vista.mostrarLogin();
         this.callbacks.alCambiarSesion(null);
+    }
+    manejarConfiguracionInicial(datos) {
+        this.vista.limpiarErrorSetup();
+        const resultado = this.gestor.configurarAdminInicial(datos);
+        if (!resultado.ok || !resultado.usuario) {
+            this.vista.mostrarErrorSetup(resultado.mensaje);
+            return;
+        }
+        this.vista.limpiarFormularioSetup();
+        this.vista.ocultarLogin();
+        this.vista.actualizarBarraSesion(resultado.usuario);
+        this.vista.renderizarUsuarios(this.gestor.listaUsuarios, resultado.usuario);
+        this.callbacks.alCambiarSesion(resultado.usuario);
+        this.callbacks.alNotificar(resultado.mensaje);
     }
     manejarLogin(credenciales) {
         this.vista.limpiarErrorLogin();
@@ -44,6 +66,16 @@ export class cUsuario {
         this.vista.limpiarFormularioLogin();
         this.vista.mostrarLogin();
         this.callbacks.alCambiarSesion(null);
+    }
+    manejarCambioPin(pinActual, pinNuevo) {
+        this.vista.limpiarErrorCambioPin();
+        const resultado = this.gestor.cambiarPinActual(pinActual, pinNuevo);
+        if (!resultado.ok) {
+            this.vista.mostrarErrorCambioPin(resultado.mensaje);
+            return;
+        }
+        this.vista.limpiarFormularioCambioPin();
+        this.callbacks.alNotificar(resultado.mensaje);
     }
     manejarCrearUsuario(datos) {
         this.vista.limpiarErrorUsuario();

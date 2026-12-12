@@ -534,8 +534,8 @@ export class vInventario implements iInventario {
 
           const celdaCosto = this.puedeVerFinanzas
             ? `<td class="celda-numero">$${prod.precioCompraUSD.toFixed(
-                2
-              )} / ${prod.unidadMedida()}</td>`
+              2
+            )} / ${prod.unidadMedida()}</td>`
             : "";
 
           const celdasGananciaYCapital = this.puedeVerFinanzas
@@ -547,8 +547,8 @@ export class vInventario implements iInventario {
               <td class="celda-numero">
                 <strong>$${costoStock.toFixed(2)}</strong>
                 <span class="detalle-secundario">Venta: $${prod
-                  .calcValorVentaStockUSD()
-                  .toFixed(2)}</span>
+              .calcValorVentaStockUSD()
+              .toFixed(2)}</span>
               </td>
             `
             : "";
@@ -572,9 +572,8 @@ export class vInventario implements iInventario {
             <tr>
               <td>
                 <strong>${this.escaparHtml(prod.nombre)}</strong>
-                <span class="detalle-secundario">${
-                  prod.tipo() === "peso" ? "Granel (kg)" : "Unidad"
-                }</span>
+                <span class="detalle-secundario">${prod.tipo() === "peso" ? "Granel (kg)" : "Unidad"
+            }</span>
               </td>
               <td><span class="badge-neutro">${prod.etiquetaFiscal()}</span></td>
               <td class="celda-numero">
@@ -620,13 +619,13 @@ export class vInventario implements iInventario {
         prod.cantidad > 0
           ? `Stock: ${prod.formatearCantidad()}`
           : this.puedeComprar
-          ? "AGOTADO (solo compra)"
-          : "AGOTADO";
+            ? "AGOTADO (solo compra)"
+            : "AGOTADO";
 
       const textoPrecios = this.puedeVerFinanzas
         ? `Costo: $${prod.precioCompraUSD.toFixed(
-            2
-          )} | Venta: $${prod.precioVentaUSD.toFixed(2)}/${prod.unidadMedida()}`
+          2
+        )} | Venta: $${prod.precioVentaUSD.toFixed(2)}/${prod.unidadMedida()}`
         : `$${prod.precioVentaUSD.toFixed(2)}/${prod.unidadMedida()}`;
 
       opcion.text = `${prod.nombre} (${etiquetaStock}) — ${textoPrecios} [${prod.etiquetaFiscal()}]`;
@@ -665,9 +664,8 @@ export class vInventario implements iInventario {
             <tr>
               <td>
                 <strong>${this.escaparHtml(item.nombre)}</strong>
-                <span class="detalle-secundario">${
-                  item.esExentoIVA ? "Exento" : "IVA 16%"
-                }</span>
+                <span class="detalle-secundario">${item.esExentoIVA ? "Exento" : "IVA 16%"
+            }</span>
               </td>
               <td><span class="${claseTipo}">${tipoTexto}</span></td>
               <td class="celda-numero">${item.cantidad} ${item.unidad}</td>
@@ -931,8 +929,8 @@ export class vInventario implements iInventario {
         <tr>
           <td colspan="${colspan}" class="celda-vacia">
             No se registraron movimientos en la fecha ${this.escaparHtml(
-              cierre.fecha
-            )}.
+        cierre.fecha
+      )}.
           </td>
         </tr>
       `;
@@ -945,8 +943,8 @@ export class vInventario implements iInventario {
           tx.tipo() === "venta" ? "badge-neutro badge-solido" : "badge-neutro";
         const celdaGanancia = this.puedeVerFinanzas
           ? `<td class="celda-numero">${this.formatearUSD(
-              tx.impactoGananciaUSD()
-            )}</td>`
+            tx.impactoGananciaUSD()
+          )}</td>`
           : "";
         return `
           <tr>
