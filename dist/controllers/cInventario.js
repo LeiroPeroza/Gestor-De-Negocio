@@ -65,15 +65,15 @@ export class cInventario {
     refrescarDashboard() {
         const periodo = this.vista.obtenerPeriodoPanel();
         const capitalInvertido = this.modelo.calcCapitalInvertidoInventario();
-        const totalStock = this.modelo.calcTotalArticulos();
+        const resumenStock = this.modelo.calcResumenStock();
         const alertas = this.modelo.obtenerAlertasStock();
         if (periodo === "hoy") {
             const hoy = this.modelo.obtenerFechaLocalHoy();
             const cierreHoy = this.modelo.generarCierreDiario(hoy);
-            this.vista.renderizarDashboard(cierreHoy.gananciaBrutaUSD, cierreHoy.totalVentasUSD, cierreHoy.totalComprasUSD, capitalInvertido, totalStock, this.modelo.tasaActualBCV, alertas, "hoy");
+            this.vista.renderizarDashboard(cierreHoy.gananciaBrutaUSD, cierreHoy.totalVentasUSD, cierreHoy.totalComprasUSD, capitalInvertido, resumenStock, this.modelo.tasaActualBCV, alertas, "hoy");
             return;
         }
-        this.vista.renderizarDashboard(this.modelo.calcGananciaTotalHistoricaUSD(), this.modelo.calcTotalVentasHistoricasUSD(), this.modelo.calcTotalComprasHistoricasUSD(), capitalInvertido, totalStock, this.modelo.tasaActualBCV, alertas, "historico");
+        this.vista.renderizarDashboard(this.modelo.calcGananciaTotalHistoricaUSD(), this.modelo.calcTotalVentasHistoricasUSD(), this.modelo.calcTotalComprasHistoricasUSD(), capitalInvertido, resumenStock, this.modelo.tasaActualBCV, alertas, "historico");
     }
     refrescarVistas() {
         this.refrescarTablaInventario();

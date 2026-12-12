@@ -100,7 +100,7 @@ export class cInventario {
   refrescarDashboard(): void {
     const periodo = this.vista.obtenerPeriodoPanel();
     const capitalInvertido = this.modelo.calcCapitalInvertidoInventario();
-    const totalStock = this.modelo.calcTotalArticulos();
+    const resumenStock = this.modelo.calcResumenStock();
     const alertas = this.modelo.obtenerAlertasStock();
 
     if (periodo === "hoy") {
@@ -112,7 +112,7 @@ export class cInventario {
         cierreHoy.totalVentasUSD,
         cierreHoy.totalComprasUSD,
         capitalInvertido,
-        totalStock,
+        resumenStock,
         this.modelo.tasaActualBCV,
         alertas,
         "hoy"
@@ -125,13 +125,13 @@ export class cInventario {
       this.modelo.calcTotalVentasHistoricasUSD(),
       this.modelo.calcTotalComprasHistoricasUSD(),
       capitalInvertido,
-      totalStock,
+      resumenStock,
       this.modelo.tasaActualBCV,
       alertas,
       "historico"
     );
   }
-
+  
   refrescarVistas(): void {
     this.refrescarTablaInventario();
     this.vista.renderizarSelectProductos(this.modelo.listaProductos);
