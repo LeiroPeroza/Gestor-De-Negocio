@@ -1199,3 +1199,67 @@ body {
     width: 100%;
   }
 }
+
+/* TOGGLE MOSTRAR/OCULTAR PIN Y BLOQUE DE CONFIGURACION INICIAL */
+.login-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.password-wrap input[type="password"],
+.password-wrap input[type="text"] {
+  height: 40px;
+  padding: 0 var(--space-5) 0 var(--space-3);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-sm);
+  background-color: var(--gray-100);
+  color: var(--gray-500);
+  font-size: var(--text-body);
+  line-height: var(--space-4);
+  width: 100%;
+}
+
+.btn-toggle-pin {
+  position: absolute;
+  right: var(--space-1);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--gray-400);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-toggle-pin:hover {
+  color: var(--gray-500);
+  background-color: var(--gray-200);
+}
+
+.icono-ojo {
+  width: 16px;
+  height: 16px;
+}
+
+.cabecera-secundaria {
+  margin-top: var(--space-4);
+}
+
+.cabecera-secundaria h3 {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--gray-500);
+}

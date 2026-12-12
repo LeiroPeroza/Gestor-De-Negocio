@@ -1,4 +1,5 @@
 import {
+  iDatosConfigInicial,
   iDatosNuevoUsuario,
   iUsuarioSerializado,
 } from "../interfaces/iUsuario.js";
@@ -23,6 +24,63 @@ export class mGestorUsuarios {
 
   get usuarioActual(): mUsuario | null {
     return this._usuarioActual;
+  }
+
+  requiereConfiguracionInicial(): boolean {
+    return this._listaUsuarios.length === 0;
+  }
+
+  configurarAdminInicial(datos: iDatosConfigInicial): {
+    ok: boolean;
+    mensaje: string;
+    usuario?: mUsuario;
+  } {
+    if (!this.requiereConfiguracionInicial()) {
+      return {
+        ok: false,
+        mensaje: "El sistema ya cuenta con un administrador configurado.",
+      };
+    }
+
+    const nombre = datos.nombre.trim();
+    const usuario = datos.usuario.trim().toLowerCase();
+    const pin = datos.pin.trim();
+
+    if (!nombre) {
+      return { ok: false, mensaje: "Ingresa tu nombre para continuar." };
+    }
+
+    if (!usuario || /\s/.test(usuario)) {
+      return {
+        ok: false,
+        mensaje: "El usuario no puede estar vacío ni contener espacios.",
+      };
+    }
+
+    if (pin.length < 4) {
+      return {
+        ok: false,
+        mensaje: "El PIN debe tener al menos 4 caracteres.",
+      };
+    }
+
+    const adminInicial = new mAdmin({
+      id: `USR-${Date.now()}`,
+      nombre,
+      usuario,
+      pin,
+    });
+
+    this._listaUsuarios = [adminInicial];
+    this._usuarioActual = adminInicial;
+    this.guardarEnStorage();
+    localStorage.setItem(KEY_SESION, adminInicial.id);
+
+    return {
+      ok: true,
+      mensaje: `Administrador "${adminInicial.nombre}" configurado. Bienvenido.`,
+      usuario: adminInicial,
+    };
   }
 
   iniciarSesion(
@@ -63,6 +121,35 @@ export class mGestorUsuarios {
   cerrarSesion(): void {
     this._usuarioActual = null;
     localStorage.removeItem(KEY_SESION);
+  }
+
+  cambiarPinActual(
+    pinActual: string,
+    pinNuevo: string
+  ): { ok: boolean; mensaje: string } {
+    if (!this._usuarioActual) {
+      return { ok: false, mensaje: "No hay una sesión activa." };
+    }
+
+    if (!this._usuarioActual.validarPin(pinActual)) {
+      return { ok: false, mensaje: "El PIN actual ingresado es incorrecto." };
+    }
+
+    const nuevoLimpio = pinNuevo.trim();
+    if (nuevoLimpio.length < 4) {
+      return {
+        ok: false,
+        mensaje: "El nuevo PIN debe tener al menos 4 caracteres.",
+      };
+    }
+
+    this._usuarioActual.pin = nuevoLimpio;
+    this.guardarEnStorage();
+
+    return {
+      ok: true,
+      mensaje: "Tu PIN de acceso fue actualizado correctamente.",
+    };
   }
 
   crearUsuario(datos: iDatosNuevoUsuario): { ok: boolean; mensaje: string } {
@@ -160,35 +247,12 @@ export class mGestorUsuarios {
     localStorage.setItem(KEY_USUARIOS, JSON.stringify(planos));
   }
 
-  private crearUsuariosPorDefecto(): void {
-    this._listaUsuarios = [
-      new mAdmin({
-        id: "USR-ADMIN-1",
-        nombre: "Leiro",
-        usuario: "leiro",
-        pin: "1234",
-      }),
-      new mCajero({
-        id: "USR-CAJERO-1",
-        nombre: "Cajero Principal",
-        usuario: "cajero",
-        pin: "0000",
-        cajaAsignada: "Caja 1",
-      }),
-    ];
-    this.guardarEnStorage();
-  }
-
   private cargarDeStorage(): void {
     try {
       const datos = localStorage.getItem(KEY_USUARIOS);
-      if (!datos) {
-        this.crearUsuariosPorDefecto();
-      } else {
+      if (datos) {
         const planos: iUsuarioSerializado[] = JSON.parse(datos);
-        if (!Array.isArray(planos) || planos.length === 0) {
-          this.crearUsuariosPorDefecto();
-        } else {
+        if (Array.isArray(planos)) {
           this._listaUsuarios = planos.map((u) =>
             u.rol === "admin"
               ? new mAdmin({
@@ -210,7 +274,7 @@ export class mGestorUsuarios {
         }
       }
     } catch {
-      this.crearUsuariosPorDefecto();
+      this._listaUsuarios = [];
     }
 
     const idSesion = localStorage.getItem(KEY_SESION);

@@ -17,6 +17,12 @@ export interface iCredencialesLogin {
   pin: string;
 }
 
+export interface iDatosConfigInicial {
+  nombre: string;
+  usuario: string;
+  pin: string;
+}
+
 export interface iDatosNuevoUsuario {
   nombre: string;
   usuario: string;
@@ -27,19 +33,32 @@ export interface iDatosNuevoUsuario {
 
 export interface iUsuario {
   mostrarLogin(): void;
+  mostrarConfiguracionInicial(): void;
   ocultarLogin(): void;
   mostrarErrorLogin(mensaje: string): void;
   limpiarErrorLogin(): void;
   limpiarFormularioLogin(): void;
+  mostrarErrorSetup(mensaje: string): void;
+  limpiarErrorSetup(): void;
+  limpiarFormularioSetup(): void;
 
   actualizarBarraSesion(usuario: mUsuario | null): void;
   renderizarUsuarios(usuarios: mUsuario[], usuarioActual: mUsuario): void;
   limpiarFormularioUsuario(): void;
   mostrarErrorUsuario(mensaje: string): void;
   limpiarErrorUsuario(): void;
+  limpiarFormularioCambioPin(): void;
+  mostrarErrorCambioPin(mensaje: string): void;
+  limpiarErrorCambioPin(): void;
 
   onLogin(callback: (credenciales: iCredencialesLogin) => void): void;
+  onConfigurarAdminInicial(
+    callback: (datos: iDatosConfigInicial) => void
+  ): void;
   onLogout(callback: () => void): void;
   onCrearUsuario(callback: (datos: iDatosNuevoUsuario) => void): void;
+  onCambiarMiPin(
+    callback: (pinActual: string, pinNuevo: string) => void
+  ): void;
   onSolicitarEliminarUsuario(callback: (id: string) => void): void;
 }
