@@ -278,12 +278,32 @@ export class mInventario {
         }
         return +total.toFixed(2);
     }
-    calcTotalArticulos() {
-        let total = 0;
+    calcResumenStock() {
+        let articulosDisponibles = 0;
+        let articulosAgotados = 0;
+        let totalUnidades = 0;
+        let totalKilogramos = 0;
         for (const prod of this._listaProductos) {
-            total += prod.cantidad;
+            if (prod.cantidad > 0) {
+                articulosDisponibles++;
+            }
+            else {
+                articulosAgotados++;
+            }
+            if (prod.tipo() === "peso") {
+                totalKilogramos += prod.cantidad;
+            }
+            else {
+                totalUnidades += prod.cantidad;
+            }
         }
-        return +total.toFixed(2);
+        return {
+            articulosDisponibles,
+            totalArticulosCatalogo: this._listaProductos.length,
+            articulosAgotados,
+            totalUnidades: Math.trunc(totalUnidades),
+            totalKilogramos: +totalKilogramos.toFixed(2),
+        };
     }
     calcTotalVentasHistoricasUSD() {
         let total = 0;

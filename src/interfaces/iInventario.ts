@@ -20,6 +20,14 @@ export type PantallaApp =
 export type EstadoTasaBCV = "cargando" | "ok" | "offline";
 export type PeriodoPanel = "hoy" | "historico";
 
+export interface iResumenStock {
+  articulosDisponibles: number;
+  totalArticulosCatalogo: number;
+  articulosAgotados: number;
+  totalUnidades: number;
+  totalKilogramos: number;
+}
+
 export interface iDatosAgregarTicket {
   codigo: string;
   cantidad: number;
@@ -52,12 +60,12 @@ export interface iInventario {
     historialVisible: mTransaccion[],
     totalHistorial: number
   ): void;
-  renderizarDashboard(
+ renderizarDashboard(
     gananciaUSD: number,
     totalVentasUSD: number,
     totalComprasUSD: number,
     capitalInvertidoUSD: number,
-    totalStock: number,
+    resumenStock: iResumenStock,
     tasaBCV: number,
     alertas: mProducto[],
     periodo: PeriodoPanel

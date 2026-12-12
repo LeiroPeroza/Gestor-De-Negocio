@@ -580,7 +580,7 @@ export class vInventario {
         }
         cuerpoHistorial.innerHTML = filas.join("");
     }
-    renderizarDashboard(gananciaUSD, totalVentasUSD, totalComprasUSD, capitalInvertidoUSD, totalStock, tasaBCV, alertas, periodo) {
+    renderizarDashboard(gananciaUSD, totalVentasUSD, totalComprasUSD, capitalInvertidoUSD, resumenStock, tasaBCV, alertas, periodo) {
         const lblGanancia = document.getElementById("lbl-dash-ganancia");
         const lblVentas = document.getElementById("lbl-dash-ventas");
         const lblCompras = document.getElementById("lbl-dash-compras");
@@ -607,6 +607,7 @@ export class vInventario {
         const dashCapital = document.getElementById("dash-capital");
         const dashCompras = document.getElementById("dash-compras");
         const dashStock = document.getElementById("dash-stock");
+        const dashStockDetalle = document.getElementById("dash-stock-detalle");
         const dashAlertas = document.getElementById("dash-alertas");
         if (dashGanancia)
             dashGanancia.textContent = this.formatearUSD(gananciaUSD);
@@ -623,12 +624,32 @@ export class vInventario {
         }
         if (dashCompras)
             dashCompras.textContent = `$${totalComprasUSD.toFixed(2)}`;
-        if (dashStock)
-            dashStock.textContent = String(totalStock);
+        if (dashStock) {
+            dashStock.textContent = `${resumenStock.articulosDisponibles} / ${resumenStock.totalArticulosCatalogo}`;
+        }
+        if (dashStockDetalle) {
+            if (resumenStock.totalArticulosCatalogo === 0) {
+                dashStockDetalle.textContent = "Sin artículos registrados";
+            }
+            else {
+                const partes = [];
+                if (resumenStock.totalUnidades > 0) {
+                    partes.push(`${resumenStock.totalUnidades} und`);
+                }
+                if (resumenStock.totalKilogramos > 0) {
+                    partes.push(`${resumenStock.totalKilogramos.toFixed(2)} kg`);
+                }
+                if (resumenStock.articulosAgotados > 0) {
+                    partes.push(`${resumenStock.articulosAgotados} agotados`);
+                }
+                dashStockDetalle.textContent =
+                    partes.length > 0 ? partes.join(" · ") : "Todo el catálogo agotado";
+            }
+        }
         if (dashAlertas) {
             if (alertas.length === 0) {
                 dashAlertas.innerHTML =
-                    '<li class="sin-alertas">Todo el inventario se encuentra por encima del mínimo.</li>';
+                    '<li class="sin-alertas">Todo el inventario se encuentra sobre el umbral mínimo.</li>';
             }
             else {
                 dashAlertas.innerHTML = alertas
