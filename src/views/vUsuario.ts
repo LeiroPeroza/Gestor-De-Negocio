@@ -147,6 +147,7 @@ export class vUsuario implements iUsuario {
   }
 
   mostrarLogin(): void {
+    document.body.classList.add("sin-sesion");
     this.ocultarTodosLosPin();
     this.limpiarErrorLogin();
     if (this.bloqueSetup) this.bloqueSetup.hidden = true;
@@ -155,7 +156,8 @@ export class vUsuario implements iUsuario {
     this.inputLoginUsuario?.focus();
   }
 
-  mostrarConfiguracionInicial(): void {
+   mostrarConfiguracionInicial(): void {
+    document.body.classList.add("sin-sesion");
     this.ocultarTodosLosPin();
     this.limpiarErrorSetup();
     if (this.bloqueLogin) this.bloqueLogin.hidden = true;
@@ -164,7 +166,8 @@ export class vUsuario implements iUsuario {
     this.inputSetupNombre?.focus();
   }
 
-  ocultarLogin(): void {
+ ocultarLogin(): void {
+    document.body.classList.remove("sin-sesion");
     this.ocultarTodosLosPin();
     if (this.pantallaLogin) this.pantallaLogin.hidden = true;
     this.limpiarErrorLogin();

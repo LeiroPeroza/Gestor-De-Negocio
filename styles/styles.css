@@ -1263,3 +1263,28 @@ body {
   font-weight: 600;
   color: var(--gray-500);
 }
+
+/* FIX MOVIL SPA: ocultar la app detras del login y evitar desbordamiento con teclado/barras */
+body.sin-sesion,
+body:has(#pantalla-login:not([hidden])) {
+  background-color: var(--gray-200);
+  overflow: hidden;
+}
+
+body.sin-sesion .contenedor-principal,
+body:has(#pantalla-login:not([hidden])) .contenedor-principal {
+  display: none;
+}
+
+.pantalla-login {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-y: auto;
+}
+
+.login-tarjeta {
+  margin: auto;
+}

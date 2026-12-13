@@ -91,6 +91,7 @@ export class vUsuario {
             .replace(/"/g, "&quot;");
     }
     mostrarLogin() {
+        document.body.classList.add("sin-sesion");
         this.ocultarTodosLosPin();
         this.limpiarErrorLogin();
         if (this.bloqueSetup)
@@ -102,6 +103,7 @@ export class vUsuario {
         this.inputLoginUsuario?.focus();
     }
     mostrarConfiguracionInicial() {
+        document.body.classList.add("sin-sesion");
         this.ocultarTodosLosPin();
         this.limpiarErrorSetup();
         if (this.bloqueLogin)
@@ -113,6 +115,7 @@ export class vUsuario {
         this.inputSetupNombre?.focus();
     }
     ocultarLogin() {
+        document.body.classList.remove("sin-sesion");
         this.ocultarTodosLosPin();
         if (this.pantallaLogin)
             this.pantallaLogin.hidden = true;
