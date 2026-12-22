@@ -22,6 +22,7 @@ import {
   iItemCarrito,
   iResumenCarrito,
   TipoOperacion,
+  TipoTransaccion,
 } from "../interfaces/iTransaccion.js";
 import { mProducto } from "../models/mProducto.js";
 import { mTransaccion } from "../models/mTransaccion.js";
@@ -92,7 +93,9 @@ export class vInventario implements iInventario {
     "btn-limpiar-filtros-hist"
   );
 
-  private modalConfirmar = document.getElementById("modal-confirmar");
+  private modalConfirmar = document.getElementById(
+    "modal-confirmar"
+  ) as HTMLDialogElement | null;
   private tituloConfirmar = document.getElementById("titulo-modal-confirmar");
   private textoConfirmar = document.getElementById("texto-modal-confirmar");
   private btnCancelarConfirmar = document.getElementById(
@@ -102,11 +105,35 @@ export class vInventario implements iInventario {
     "btn-aceptar-confirmar"
   );
   private callbackConfirmacion: (() => void) | null = null;
+  private focoPrevioConfirmar: HTMLElement | null = null;
 
-  private modalCierre = document.getElementById("modal-cierre-diario");
+  private modalCierre = document.getElementById(
+    "modal-cierre-diario"
+  ) as HTMLDialogElement | null;
   private inputFechaCierre = document.getElementById(
     "input-fecha-cierre"
   ) as HTMLInputElement | null;
+  private focoPrevioCierre: HTMLElement | null = null;
+
+  private modalTasa = document.getElementById(
+    "modal-tasa-bcv"
+  ) as HTMLDialogElement | null;
+  private formTasa = document.getElementById(
+    "form-tasa-bcv"
+  ) as HTMLFormElement | null;
+  private inputTasaManual = document.getElementById(
+    "input-tasa-manual"
+  ) as HTMLInputElement | null;
+  private errorModalTasa = document.getElementById("error-modal-tasa");
+  private btnTasaBCV = document.getElementById("tasa-bcv");
+  private btnCerrarTasa = document.getElementById("btn-cerrar-tasa");
+  private btnReintentarTasa = document.getElementById("btn-reintentar-tasa");
+  private focoPrevioTasa: HTMLElement | null = null;
+
+  private formAgregarTicket = document.getElementById(
+    "form-agregar-ticket"
+  ) as HTMLFormElement | null;
+
   private btnAbrirCierrePanel = document.getElementById(
     "btn-abrir-cierre-panel"
   );
@@ -131,13 +158,40 @@ export class vInventario implements iInventario {
   private puedeGestionarProd: boolean = true;
   private puedeVerFinanzas: boolean = true;
   private puedeComprar: boolean = true;
+  private puedeGestionarUsuarios: boolean = true;
   private operadorActual: string = "Leiro";
+
+  private readonly pantallaAHash: Record<PantallaApp, string> = {
+    panel: "#panel",
+    inventario: "#inventario",
+    historial: "#transacciones",
+    ticket: "#nueva-transaccion",
+    usuarios: "#usuarios",
+  };
+
+  private readonly hashAPantalla: Record<string, PantallaApp> = {
+    "#panel": "panel",
+    "#inventario": "inventario",
+    "#transacciones": "historial",
+    "#nueva-transaccion": "ticket",
+    "#usuarios": "usuarios",
+  };
 
   constructor() {
     this.registrarNavegacion();
     this.registrarComportamientoFormularioTicket();
     this.registrarModalConfirmacion();
     this.registrarModalCierre();
+    this.registrarModalTasa();
+    this.configurarFiltrosMovil();
+  }
+
+  private configurarFiltrosMovil(): void {
+    if (window.matchMedia("(max-width: 768px)").matches) {
+      document
+        .querySelectorAll<HTMLDetailsElement>(".filtros-avanzados")
+        .forEach((el) => el.removeAttribute("open"));
+    }
   }
 
   private obtenerFechaLocalHoy(): string {
@@ -148,9 +202,44 @@ export class vInventario implements iInventario {
     return `${anio}-${mes}-${dia}`;
   }
 
+  private formatoNumero = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
   private formatearUSD(valor: number): string {
     const signo = valor < 0 ? "-" : "";
-    return `${signo}$${Math.abs(valor).toFixed(2)}`;
+    return `${signo}$${this.formatoNumero.format(Math.abs(valor))}`;
+  }
+
+  private formatearBs(valor: number): string {
+    const signo = valor < 0 ? "-" : "";
+    return `${signo}Bs ${this.formatoNumero.format(Math.abs(valor))}`;
+  }
+
+  private formatearBsConTasa(valorUSD: number, tasaBCV: number): string {
+    if (!tasaBCV || tasaBCV <= 0) return "Bs —";
+    return this.formatearBs(valorUSD * tasaBCV);
+  }
+
+  private formatearTipoBadge(tipo: TipoOperacion | TipoTransaccion): {
+    texto: string;
+    clase: string;
+  } {
+    if (tipo === "venta") {
+      return { texto: "Venta", clase: "badge-neutro badge-exito" };
+    }
+    if (tipo === "mixta") {
+      return { texto: "Mixta", clase: "badge-neutro badge-info" };
+    }
+    return { texto: "Compra", clase: "badge-neutro" };
+  }
+
+  private formatearCantidadItem(cantidad: number, unidad: string): string {
+    if (unidad === "kg") {
+      return `${cantidad.toFixed(2)} ${unidad}`;
+    }
+    return `${cantidad} ${unidad}`;
   }
 
   private registrarNavegacion(): void {
@@ -177,6 +266,13 @@ export class vInventario implements iInventario {
     this.btnCerrarNotificacion?.addEventListener("click", () => {
       if (this.notificacion) this.notificacion.hidden = true;
     });
+
+    window.addEventListener("hashchange", () => {
+      const destino = this.hashAPantalla[window.location.hash];
+      if (destino) {
+        this.mostrarPantalla(destino, false);
+      }
+    });
   }
 
   private registrarModalConfirmacion(): void {
@@ -196,14 +292,9 @@ export class vInventario implements iInventario {
       }
     });
 
-    document.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (
-        e.key === "Escape" &&
-        this.modalConfirmar &&
-        !this.modalConfirmar.hidden
-      ) {
-        this.cerrarConfirmacion();
-      }
+    this.modalConfirmar?.addEventListener("cancel", (e: Event) => {
+      e.preventDefault();
+      this.cerrarConfirmacion();
     });
   }
 
@@ -218,14 +309,30 @@ export class vInventario implements iInventario {
       }
     });
 
-    document.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (e.key === "Escape" && this.modalCierre && !this.modalCierre.hidden) {
-        this.cerrarCierreDiario();
-      }
+    this.modalCierre?.addEventListener("cancel", (e: Event) => {
+      e.preventDefault();
+      this.cerrarCierreDiario();
     });
 
     this.btnImportarRespaldo?.addEventListener("click", () => {
       this.inputImportarRespaldo?.click();
+    });
+  }
+
+  private registrarModalTasa(): void {
+    this.btnCerrarTasa?.addEventListener("click", () =>
+      this.cerrarModalTasaBCV()
+    );
+
+    this.modalTasa?.addEventListener("click", (e: MouseEvent) => {
+      if (e.target === this.modalTasa) {
+        this.cerrarModalTasaBCV();
+      }
+    });
+
+    this.modalTasa?.addEventListener("cancel", (e: Event) => {
+      e.preventDefault();
+      this.cerrarModalTasaBCV();
     });
   }
 
@@ -288,6 +395,7 @@ export class vInventario implements iInventario {
     this.puedeGestionarProd = usuario.puedeGestionarProductos();
     this.puedeVerFinanzas = usuario.puedeVerCostosYGanancias();
     this.puedeComprar = usuario.puedeRegistrarCompras();
+    this.puedeGestionarUsuarios = usuario.puedeGestionarUsuarios();
     this.operadorActual = usuario.nombre;
 
     if (this.itemMenuUsuarios) {
@@ -366,7 +474,10 @@ export class vInventario implements iInventario {
       inputUsuario.value = this.operadorActual;
     }
 
-    if (
+    const destinoHash = this.hashAPantalla[window.location.hash];
+    if (destinoHash) {
+      this.mostrarPantalla(destinoHash, false);
+    } else if (
       !usuario.puedeGestionarUsuarios() &&
       this.pantallaUsuarios &&
       !this.pantallaUsuarios.hidden
@@ -414,7 +525,11 @@ export class vInventario implements iInventario {
     };
   }
 
-  mostrarPantalla(pantalla: PantallaApp): void {
+  mostrarPantalla(pantalla: PantallaApp, sincronizarHash: boolean = true): void {
+    if (pantalla === "usuarios" && !this.puedeGestionarUsuarios) {
+      pantalla = "inventario";
+    }
+
     const pantallas: Record<PantallaApp, HTMLElement | null> = {
       panel: this.pantallaPanel,
       inventario: this.pantallaInventario,
@@ -424,17 +539,18 @@ export class vInventario implements iInventario {
     };
 
     const titulos: Record<PantallaApp, string> = {
-      panel: "Panel Principal",
-      inventario: "Control de Inventario",
+      panel: "Panel principal",
+      inventario: "Inventario",
       historial: "Transacciones",
-      ticket: "Nueva Transacción",
-      usuarios: "Gestión de Usuarios",
+      ticket: "Transacciones / Nueva transacción",
+      usuarios: "Usuarios",
     };
 
     const botones: Partial<Record<PantallaApp, HTMLElement | null>> = {
       panel: this.btnMenuPanel,
       inventario: this.btnMenuInventario,
       historial: this.btnMenuHistorial,
+      ticket: this.btnMenuHistorial,
       usuarios: this.btnMenuUsuarios,
     };
 
@@ -465,6 +581,13 @@ export class vInventario implements iInventario {
     if (pantalla === "ticket") {
       this.establecerFechaDispositivo();
       this.limpiarErrorTicket();
+    }
+
+    if (sincronizarHash) {
+      const hashObjetivo = this.pantallaAHash[pantalla];
+      if (window.location.hash !== hashObjetivo) {
+        window.location.hash = hashObjetivo;
+      }
     }
   }
 
@@ -505,7 +628,7 @@ export class vInventario implements iInventario {
       cuerpoTabla.innerHTML = `
         <tr>
           <td colspan="${colspan}" class="celda-vacia">
-            No hay artículos registrados en el inventario.
+            No hay artículos registrados en el inventario
           </td>
         </tr>
       `;
@@ -513,7 +636,7 @@ export class vInventario implements iInventario {
       cuerpoTabla.innerHTML = `
         <tr>
           <td colspan="${colspan}" class="celda-vacia">
-            Ningún artículo coincide con los filtros seleccionados.
+            Ningún artículo coincide con los filtros seleccionados
           </td>
         </tr>
       `;
@@ -524,32 +647,52 @@ export class vInventario implements iInventario {
           const gananciaUnit = prod.calcGananciaUnitariaUSD();
           const porcentaje = prod.calcPorcentajeGanancia();
           const costoStock = prod.calcCostoStockUSD();
-          const claseBadgeStock = prod.tieneStockBajo()
-            ? "badge-neutro badge-solido"
-            : "badge-neutro";
+          const claseBadgeStock =
+            prod.cantidad <= 0
+              ? "badge-neutro badge-peligro"
+              : prod.tieneStockBajo()
+                ? "badge-neutro badge-aviso"
+                : "badge-neutro";
+          const etiquetaStock =
+            prod.cantidad <= 0
+              ? "Agotado"
+              : prod.tieneStockBajo()
+                ? `${prod.formatearCantidad()} · Bajo`
+                : prod.formatearCantidad();
+          const nombreEsc = this.escaparHtml(prod.nombre);
           const codigoEsc = this.escaparHtml(prod.codigo);
           const etiquetaMargen =
             prod.precioCompraUSD > 0
-              ? `+${porcentaje.toFixed(1)}%`
+              ? `${porcentaje > 0 ? "+" : ""}${porcentaje.toFixed(1)}%`
               : "Sin costo";
+          const claseMargen =
+            prod.precioCompraUSD <= 0
+              ? "detalle-secundario"
+              : gananciaUnit > 0
+                ? "detalle-secundario texto-positivo"
+                : gananciaUnit < 0
+                  ? "detalle-secundario texto-negativo"
+                  : "detalle-secundario";
+          const claseGanancia =
+            gananciaUnit < 0 ? " class=\"texto-negativo\"" : "";
 
           const celdaCosto = this.puedeVerFinanzas
-            ? `<td class="celda-numero">$${prod.precioCompraUSD.toFixed(
-              2
-            )} / ${prod.unidadMedida()}</td>`
+            ? `<td class="celda-numero">${this.formatearUSD(
+                prod.precioCompraUSD
+              )} / ${prod.unidadMedida()}</td>`
             : "";
 
           const celdasGananciaYCapital = this.puedeVerFinanzas
             ? `
               <td class="celda-numero">
-                <strong>${this.formatearUSD(gananciaUnit)}</strong>
-                <span class="detalle-secundario">${etiquetaMargen}</span>
+                <strong${claseGanancia}>${this.formatearUSD(gananciaUnit)}</strong>
+                <span class="${claseMargen}">${etiquetaMargen}</span>
               </td>
               <td class="celda-numero">
-                <strong>$${costoStock.toFixed(2)}</strong>
-                <span class="detalle-secundario">Venta: $${prod
-              .calcValorVentaStockUSD()
-              .toFixed(2)}</span>
+                <strong>${this.formatearUSD(costoStock)}</strong>
+                <span class="detalle-secundario">Venta: ${this.formatearUSD(
+                  prod.calcValorVentaStockUSD()
+                )}</span>
               </td>
             `
             : "";
@@ -558,10 +701,10 @@ export class vInventario implements iInventario {
             ? `
               <td class="celda-numero">
                 <div class="acciones-fila">
-                  <button type="button" class="btn btn-texto" data-editar-codigo="${codigoEsc}">
+                  <button type="button" class="btn btn-texto" data-editar-codigo="${codigoEsc}" aria-label="Editar ${nombreEsc}">
                     Editar
                   </button>
-                  <button type="button" class="btn btn-texto" data-eliminar-codigo="${codigoEsc}">
+                  <button type="button" class="btn btn-texto btn-peligro-texto" data-eliminar-codigo="${codigoEsc}" aria-label="Eliminar ${nombreEsc}">
                     Eliminar
                   </button>
                 </div>
@@ -572,18 +715,18 @@ export class vInventario implements iInventario {
           return `
             <tr>
               <td>
-                <strong>${this.escaparHtml(prod.nombre)}</strong>
+                <strong>${nombreEsc}</strong>
                 <span class="detalle-secundario">${prod.tipo() === "peso" ? "Granel (kg)" : "Unidad"
             }</span>
               </td>
               <td><span class="badge-neutro">${prod.etiquetaFiscal()}</span></td>
               <td class="celda-numero">
-                <span class="${claseBadgeStock}">${prod.formatearCantidad()}</span>
+                <span class="${claseBadgeStock}">${etiquetaStock}</span>
               </td>
               ${celdaCosto}
               <td class="celda-numero">
-                <strong>$${prod.precioVentaUSD.toFixed(2)} / ${prod.unidadMedida()}</strong>
-                <span class="detalle-secundario">Bs ${ventaBs.toFixed(2)}</span>
+                <strong>${this.formatearUSD(prod.precioVentaUSD)} / ${prod.unidadMedida()}</strong>
+                <span class="detalle-secundario">${tasaBCV > 0 ? this.formatearBs(ventaBs) : "Bs —"}</span>
               </td>
               ${celdasGananciaYCapital}
               ${celdaAcciones}
@@ -598,8 +741,8 @@ export class vInventario implements iInventario {
     const lblActivos = document.getElementById("lbl-inv-activos");
 
     if (lblTipos) lblTipos.textContent = String(totalCatalogo);
-    if (lblCosto) lblCosto.textContent = `$${capitalInvertidoUSD.toFixed(2)}`;
-    if (lblActivos) lblActivos.textContent = `$${valorVentaUSD.toFixed(2)}`;
+    if (lblCosto) lblCosto.textContent = this.formatearUSD(capitalInvertidoUSD);
+    if (lblActivos) lblActivos.textContent = this.formatearUSD(valorVentaUSD);
   }
 
   renderizarSelectProductos(productos: mProducto[]): void {
@@ -608,8 +751,7 @@ export class vInventario implements iInventario {
     ) as HTMLSelectElement | null;
     if (!selectProducto) return;
 
-    selectProducto.innerHTML =
-      '<option value="">-- Seleccione un producto --</option>';
+    selectProducto.innerHTML = '<option value="">Seleccionar producto</option>';
 
     for (const prod of productos) {
       const opcion = document.createElement("option");
@@ -620,14 +762,16 @@ export class vInventario implements iInventario {
         prod.cantidad > 0
           ? `Stock: ${prod.formatearCantidad()}`
           : this.puedeComprar
-            ? "AGOTADO (solo compra)"
-            : "AGOTADO";
+            ? "Agotado (solo compra)"
+            : "Agotado";
 
       const textoPrecios = this.puedeVerFinanzas
-        ? `Costo: $${prod.precioCompraUSD.toFixed(
-          2
-        )} | Venta: $${prod.precioVentaUSD.toFixed(2)}/${prod.unidadMedida()}`
-        : `$${prod.precioVentaUSD.toFixed(2)}/${prod.unidadMedida()}`;
+        ? `Costo: ${this.formatearUSD(
+            prod.precioCompraUSD
+          )} · Venta: ${this.formatearUSD(
+            prod.precioVentaUSD
+          )}/${prod.unidadMedida()}`
+        : `${this.formatearUSD(prod.precioVentaUSD)}/${prod.unidadMedida()}`;
 
       opcion.text = `${prod.nombre} (${etiquetaStock}) — ${textoPrecios} [${prod.etiquetaFiscal()}]`;
       selectProducto.appendChild(opcion);
@@ -646,38 +790,46 @@ export class vInventario implements iInventario {
       cuerpoTicket.innerHTML = `
         <tr>
           <td colspan="7" class="celda-vacia">
-            La lista de artículos está vacía. Selecciona un producto para comenzar.
+            La lista está vacía. Selecciona un producto para comenzar
           </td>
         </tr>
       `;
     } else {
       cuerpoTicket.innerHTML = carrito
         .map((item, indice) => {
-          const tipoTexto = item.tipoOperacion === "venta" ? "VENTA" : "COMPRA";
+          const badge = this.formatearTipoBadge(item.tipoOperacion);
           const etiquetaPrecio =
             item.tipoOperacion === "compra" ? "Costo" : "Público";
-          const claseTipo =
-            item.tipoOperacion === "venta"
-              ? "badge-neutro badge-solido"
-              : "badge-neutro";
+          const nombreEsc = this.escaparHtml(item.nombre);
 
           return `
             <tr>
               <td>
-                <strong>${this.escaparHtml(item.nombre)}</strong>
+                <strong>${nombreEsc}</strong>
                 <span class="detalle-secundario">${item.esExentoIVA ? "Exento" : "IVA 16%"
             }</span>
               </td>
-              <td><span class="${claseTipo}">${tipoTexto}</span></td>
-              <td class="celda-numero">${item.cantidad} ${item.unidad}</td>
+              <td><span class="${badge.clase}">${badge.texto}</span></td>
               <td class="celda-numero">
-                $${item.precioUSD.toFixed(2)}
+                <div class="control-cantidad">
+                  <button type="button" class="btn btn-texto btn-cantidad" data-cantidad-indice="${indice}" data-cantidad-dir="-1" aria-label="Disminuir cantidad de ${nombreEsc}">−</button>
+                  <span class="cantidad-valor">${this.formatearCantidadItem(
+                    item.cantidad,
+                    item.unidad
+                  )}</span>
+                  <button type="button" class="btn btn-texto btn-cantidad" data-cantidad-indice="${indice}" data-cantidad-dir="1" aria-label="Aumentar cantidad de ${nombreEsc}">+</button>
+                </div>
+              </td>
+              <td class="celda-numero">
+                ${this.formatearUSD(item.precioUSD)}
                 <span class="detalle-secundario">${etiquetaPrecio}</span>
               </td>
-              <td class="celda-numero">$${item.ivaUSD.toFixed(2)}</td>
-              <td class="celda-numero"><strong>$${item.totalUSD.toFixed(2)}</strong></td>
+              <td class="celda-numero">${this.formatearUSD(item.ivaUSD)}</td>
+              <td class="celda-numero"><strong>${this.formatearUSD(
+                item.totalUSD
+              )}</strong></td>
               <td class="celda-numero">
-                <button type="button" class="btn btn-texto" data-eliminar-indice="${indice}">
+                <button type="button" class="btn btn-texto" data-eliminar-indice="${indice}" aria-label="Quitar ${nombreEsc} del ticket">
                   Quitar
                 </button>
               </td>
@@ -687,7 +839,6 @@ export class vInventario implements iInventario {
         .join("");
     }
 
-    const totalBs = +(resumen.totalUSD * tasaBCV).toFixed(2);
     const lblTotalArticulos = document.getElementById("lbl-total-articulos");
     const lblSubtotalUsd = document.getElementById("lbl-subtotal-usd");
     const lblIvaUsd = document.getElementById("lbl-iva-usd");
@@ -698,18 +849,21 @@ export class vInventario implements iInventario {
       lblTotalArticulos.textContent = String(resumen.totalArticulos);
     }
     if (lblSubtotalUsd) {
-      lblSubtotalUsd.textContent = `$${resumen.subtotalUSD.toFixed(2)}`;
+      lblSubtotalUsd.textContent = this.formatearUSD(resumen.subtotalUSD);
     }
     if (lblIvaUsd) {
-      lblIvaUsd.textContent = `$${resumen.ivaUSD.toFixed(2)}`;
+      lblIvaUsd.textContent = this.formatearUSD(resumen.ivaUSD);
     }
     if (lblGananciaTicket) {
       lblGananciaTicket.textContent = this.formatearUSD(resumen.gananciaUSD);
     }
     if (lblTotalFinal) {
-      lblTotalFinal.innerHTML = `$${resumen.totalUSD.toFixed(
-        2
-      )}<span class="detalle-secundario">Bs ${totalBs.toFixed(2)}</span>`;
+      lblTotalFinal.innerHTML = `${this.formatearUSD(
+        resumen.totalUSD
+      )}<span class="detalle-secundario">${this.formatearBsConTasa(
+        resumen.totalUSD,
+        tasaBCV
+      )}</span>`;
     }
   }
 
@@ -734,7 +888,7 @@ export class vInventario implements iInventario {
       cuerpoHistorial.innerHTML = `
         <tr>
           <td colspan="${colspan}" class="celda-vacia">
-            No hay transacciones registradas todavía.
+            No hay transacciones registradas todavía
           </td>
         </tr>
       `;
@@ -745,7 +899,7 @@ export class vInventario implements iInventario {
       cuerpoHistorial.innerHTML = `
         <tr>
           <td colspan="${colspan}" class="celda-vacia">
-            Ninguna transacción coincide con los filtros aplicados.
+            Ninguna transacción coincide con los filtros aplicados
           </td>
         </tr>
       `;
@@ -755,9 +909,14 @@ export class vInventario implements iInventario {
     const filas: string[] = [];
     for (let i = historialVisible.length - 1; i >= 0; i--) {
       const tx = historialVisible[i];
-      const claseBadge =
-        tx.tipo() === "venta" ? "badge-neutro badge-solido" : "badge-neutro";
+      const badge = this.formatearTipoBadge(tx.tipo());
       const gananciaTx = tx.impactoGananciaUSD();
+      const claseGanancia =
+        gananciaTx > 0
+          ? "celda-numero texto-positivo"
+          : gananciaTx < 0
+            ? "celda-numero texto-negativo"
+            : "celda-numero";
 
       const detalleHtml =
         tx.detalle.length > 0
@@ -765,24 +924,24 @@ export class vInventario implements iInventario {
           : "Sin detalle";
 
       const celdaGanancia = this.puedeVerFinanzas
-        ? `<td class="celda-numero">${this.formatearUSD(gananciaTx)}</td>`
+        ? `<td class="${claseGanancia}">${this.formatearUSD(gananciaTx)}</td>`
         : "";
 
       filas.push(`
         <tr>
-          <td><strong>${this.escaparHtml(tx.ticket)}</strong></td>
-          <td>${this.escaparHtml(tx.fecha)}</td>
+          <td class="celda-ticket"><strong>${this.escaparHtml(tx.ticket)}</strong></td>
+          <td class="celda-fecha">${this.escaparHtml(tx.fecha)}</td>
           <td>
             ${this.escaparHtml(tx.contraparte)}
-            <span class="detalle-secundario">Op: ${this.escaparHtml(tx.usuario)}</span>
+            <span class="detalle-secundario">Operador: ${this.escaparHtml(tx.usuario)}</span>
           </td>
           <td>
-            <span class="${claseBadge}">${tx.etiquetaTipo()}</span>
+            <span class="${badge.clase}">${badge.texto}</span>
             <span class="detalle-secundario">${detalleHtml}</span>
           </td>
-          <td class="celda-numero">$${tx.ivaUSD.toFixed(2)}</td>
+          <td class="celda-numero">${this.formatearUSD(tx.ivaUSD)}</td>
           ${celdaGanancia}
-          <td class="celda-numero"><strong>$${tx.totalUSD.toFixed(2)}</strong></td>
+          <td class="celda-numero"><strong>${this.formatearUSD(tx.totalUSD)}</strong></td>
         </tr>
       `);
     }
@@ -807,18 +966,18 @@ export class vInventario implements iInventario {
 
     if (lblGanancia) {
       lblGanancia.textContent = esHoy
-        ? "Ganancia Bruta de Hoy (USD)"
-        : "Ganancia Bruta Histórica (USD)";
+        ? "Ganancia bruta de hoy"
+        : "Ganancia bruta histórica";
     }
     if (lblVentas) {
       lblVentas.textContent = esHoy
-        ? "Ventas de Hoy (USD)"
-        : "Ventas Históricas (USD)";
+        ? "Ventas de hoy"
+        : "Ventas históricas";
     }
     if (lblCompras) {
       lblCompras.textContent = esHoy
-        ? "Compras de Hoy (USD)"
-        : "Compras Históricas (USD)";
+        ? "Compras de hoy"
+        : "Compras históricas";
     }
 
     const dashGanancia = document.getElementById("dash-ganancia");
@@ -831,22 +990,29 @@ export class vInventario implements iInventario {
     const dashStockDetalle = document.getElementById("dash-stock-detalle");
     const dashAlertas = document.getElementById("dash-alertas");
 
-    if (dashGanancia) dashGanancia.textContent = this.formatearUSD(gananciaUSD);
-    if (dashGananciaBs) {
-      dashGananciaBs.textContent = `Equivalente: Bs ${(
-        gananciaUSD * tasaBCV
-      ).toFixed(2)} (sin IVA)`;
+    if (dashGanancia) {
+      dashGanancia.textContent = this.formatearUSD(gananciaUSD);
+      dashGanancia.classList.toggle("texto-negativo", gananciaUSD < 0);
     }
-    if (dashVentas) dashVentas.textContent = `$${totalVentasUSD.toFixed(2)}`;
+    if (dashGananciaBs) {
+      dashGananciaBs.textContent = `${this.formatearBsConTasa(
+        gananciaUSD,
+        tasaBCV
+      )} · sin IVA`;
+    }
+    if (dashVentas) dashVentas.textContent = this.formatearUSD(totalVentasUSD);
     if (dashVentasBs) {
-      dashVentasBs.textContent = `Equivalente: Bs ${(
-        totalVentasUSD * tasaBCV
-      ).toFixed(2)}`;
+      dashVentasBs.textContent = this.formatearBsConTasa(
+        totalVentasUSD,
+        tasaBCV
+      );
     }
     if (dashCapital) {
-      dashCapital.textContent = `$${capitalInvertidoUSD.toFixed(2)}`;
+      dashCapital.textContent = this.formatearUSD(capitalInvertidoUSD);
     }
-    if (dashCompras) dashCompras.textContent = `$${totalComprasUSD.toFixed(2)}`;
+    if (dashCompras) {
+      dashCompras.textContent = this.formatearUSD(totalComprasUSD);
+    }
 
     if (dashStock) {
       dashStock.textContent = `${resumenStock.articulosDisponibles} / ${resumenStock.totalArticulosCatalogo}`;
@@ -864,7 +1030,11 @@ export class vInventario implements iInventario {
           partes.push(`${resumenStock.totalKilogramos.toFixed(2)} kg`);
         }
         if (resumenStock.articulosAgotados > 0) {
-          partes.push(`${resumenStock.articulosAgotados} agotados`);
+          partes.push(
+            `${resumenStock.articulosAgotados} ${
+              resumenStock.articulosAgotados === 1 ? "agotado" : "agotados"
+            }`
+          );
         }
         dashStockDetalle.textContent =
           partes.length > 0 ? partes.join(" · ") : "Todo el catálogo agotado";
@@ -874,17 +1044,24 @@ export class vInventario implements iInventario {
     if (dashAlertas) {
       if (alertas.length === 0) {
         dashAlertas.innerHTML =
-          '<li class="sin-alertas">Todo el inventario se encuentra sobre el umbral mínimo.</li>';
+          '<li class="sin-alertas">Todo el inventario está sobre el umbral mínimo</li>';
       } else {
         dashAlertas.innerHTML = alertas
-          .map(
-            (prod) => `
+          .map((prod) => {
+            const agotado = prod.cantidad <= 0;
+            const clase = agotado
+              ? "badge-neutro badge-peligro"
+              : "badge-neutro badge-aviso";
+            const etiqueta = agotado
+              ? "Agotado"
+              : `Quedan ${prod.formatearCantidad()}`;
+            return `
               <li>
                 <span>${this.escaparHtml(prod.nombre)}</span>
-                <span class="badge-neutro badge-solido">Quedan ${prod.formatearCantidad()}</span>
+                <span class="${clase}">${etiqueta}</span>
               </li>
-            `
-          )
+            `;
+          })
           .join("");
       }
     }
@@ -892,7 +1069,11 @@ export class vInventario implements iInventario {
 
   abrirCierreDiario(cierre: iCierreDiario): void {
     this.renderizarCierreDiario(cierre);
-    if (this.modalCierre) this.modalCierre.hidden = false;
+    if (this.modalCierre && !this.modalCierre.open) {
+      this.focoPrevioCierre = document.activeElement as HTMLElement | null;
+      this.modalCierre.showModal();
+      this.btnCerrarCierre?.focus();
+    }
   }
 
   renderizarCierreDiario(cierre: iCierreDiario): void {
@@ -912,38 +1093,70 @@ export class vInventario implements iInventario {
     const cuerpoCierre = document.getElementById("cuerpo-tabla-cierre");
 
     if (tasaEl) {
-      tasaEl.textContent = `Tasa BCV aplicada: Bs ${cierre.tasaBCV.toFixed(2)}`;
+      tasaEl.textContent =
+        cierre.tasaBCV > 0
+          ? `Tasa BCV aplicada: ${this.formatearBs(cierre.tasaBCV)}`
+          : "Tasa BCV aplicada: sin sincronizar";
     }
     if (ticketsEl) {
-      ticketsEl.textContent = `${cierre.cantidadTickets} tickets (${cierre.cantidadVentas}V / ${cierre.cantidadCompras}C / ${cierre.cantidadMixtas}M)`;
+      if (cierre.cantidadTickets === 0) {
+        ticketsEl.textContent = "0 tickets procesados";
+      } else {
+        const partes: string[] = [];
+        if (cierre.cantidadVentas > 0) {
+          partes.push(
+            `${cierre.cantidadVentas} ${cierre.cantidadVentas === 1 ? "venta" : "ventas"}`
+          );
+        }
+        if (cierre.cantidadCompras > 0) {
+          partes.push(
+            `${cierre.cantidadCompras} ${cierre.cantidadCompras === 1 ? "compra" : "compras"}`
+          );
+        }
+        if (cierre.cantidadMixtas > 0) {
+          partes.push(
+            `${cierre.cantidadMixtas} ${cierre.cantidadMixtas === 1 ? "mixta" : "mixtas"}`
+          );
+        }
+        ticketsEl.textContent = `${cierre.cantidadTickets} ${cierre.cantidadTickets === 1 ? "ticket" : "tickets"} · ${partes.join(", ")}`;
+      }
     }
     if (ventasUsdEl) {
-      ventasUsdEl.textContent = `$${cierre.totalVentasUSD.toFixed(2)}`;
+      ventasUsdEl.textContent = this.formatearUSD(cierre.totalVentasUSD);
     }
     if (ventasBsEl) {
-      ventasBsEl.textContent = `Equivalente: Bs ${cierre.totalVentasBs.toFixed(
-        2
-      )}`;
+      ventasBsEl.textContent =
+        cierre.tasaBCV > 0 ? this.formatearBs(cierre.totalVentasBs) : "Bs —";
     }
     if (gananciaUsdEl) {
       gananciaUsdEl.textContent = this.formatearUSD(cierre.gananciaBrutaUSD);
+      gananciaUsdEl.classList.toggle(
+        "texto-negativo",
+        cierre.gananciaBrutaUSD < 0
+      );
     }
     if (gananciaBsEl) {
-      gananciaBsEl.textContent = `Equivalente: Bs ${cierre.gananciaBrutaBs.toFixed(
-        2
-      )}`;
+      gananciaBsEl.textContent =
+        cierre.tasaBCV > 0 ? this.formatearBs(cierre.gananciaBrutaBs) : "Bs —";
     }
-    if (ivaEl) ivaEl.textContent = `$${cierre.ivaRecaudadoUSD.toFixed(2)}`;
+    if (ivaEl) ivaEl.textContent = this.formatearUSD(cierre.ivaRecaudadoUSD);
     if (comprasEl) {
-      comprasEl.textContent = `$${cierre.totalComprasUSD.toFixed(2)}`;
+      comprasEl.textContent = this.formatearUSD(cierre.totalComprasUSD);
     }
     if (balanceUsdEl) {
       balanceUsdEl.textContent = this.formatearUSD(cierre.balanceNetoUSD);
+      balanceUsdEl.classList.toggle(
+        "texto-negativo",
+        cierre.balanceNetoUSD < 0
+      );
+      balanceUsdEl.classList.toggle(
+        "texto-positivo",
+        cierre.balanceNetoUSD > 0
+      );
     }
     if (balanceBsEl) {
-      balanceBsEl.textContent = `Equivalente: Bs ${cierre.balanceNetoBs.toFixed(
-        2
-      )}`;
+      balanceBsEl.textContent =
+        cierre.tasaBCV > 0 ? this.formatearBs(cierre.balanceNetoBs) : "Bs —";
     }
 
     if (!cuerpoCierre) return;
@@ -953,8 +1166,8 @@ export class vInventario implements iInventario {
         <tr>
           <td colspan="${colspan}" class="celda-vacia">
             No se registraron movimientos en la fecha ${this.escaparHtml(
-        cierre.fecha
-      )}.
+              cierre.fecha
+            )}
           </td>
         </tr>
       `;
@@ -963,20 +1176,24 @@ export class vInventario implements iInventario {
 
     cuerpoCierre.innerHTML = cierre.transacciones
       .map((tx) => {
-        const claseBadge =
-          tx.tipo() === "venta" ? "badge-neutro badge-solido" : "badge-neutro";
+        const badge = this.formatearTipoBadge(tx.tipo());
+        const gananciaTx = tx.impactoGananciaUSD();
+        const claseGanancia =
+          gananciaTx > 0
+            ? "celda-numero texto-positivo"
+            : gananciaTx < 0
+              ? "celda-numero texto-negativo"
+              : "celda-numero";
         const celdaGanancia = this.puedeVerFinanzas
-          ? `<td class="celda-numero">${this.formatearUSD(
-            tx.impactoGananciaUSD()
-          )}</td>`
+          ? `<td class="${claseGanancia}">${this.formatearUSD(gananciaTx)}</td>`
           : "";
         return `
           <tr>
-            <td><strong>${this.escaparHtml(tx.ticket)}</strong></td>
-            <td><span class="${claseBadge}">${tx.etiquetaTipo()}</span></td>
+            <td class="celda-ticket"><strong>${this.escaparHtml(tx.ticket)}</strong></td>
+            <td><span class="${badge.clase}">${badge.texto}</span></td>
             <td>${this.escaparHtml(tx.contraparte)}</td>
             ${celdaGanancia}
-            <td class="celda-numero"><strong>$${tx.totalUSD.toFixed(2)}</strong></td>
+            <td class="celda-numero"><strong>${this.formatearUSD(tx.totalUSD)}</strong></td>
           </tr>
         `;
       })
@@ -984,7 +1201,45 @@ export class vInventario implements iInventario {
   }
 
   cerrarCierreDiario(): void {
-    if (this.modalCierre) this.modalCierre.hidden = true;
+    if (this.modalCierre?.open) {
+      this.modalCierre.close();
+    }
+    this.focoPrevioCierre?.focus();
+    this.focoPrevioCierre = null;
+  }
+
+  abrirModalTasaBCV(tasaActual: number, tieneTasa: boolean): void {
+    if (this.errorModalTasa) {
+      this.errorModalTasa.textContent = "";
+      this.errorModalTasa.hidden = true;
+    }
+    if (this.inputTasaManual) {
+      this.inputTasaManual.value =
+        tieneTasa && tasaActual > 0 ? tasaActual.toFixed(2) : "";
+    }
+    if (this.modalTasa && !this.modalTasa.open) {
+      this.focoPrevioTasa = document.activeElement as HTMLElement | null;
+      this.modalTasa.showModal();
+      this.inputTasaManual?.focus();
+    }
+  }
+
+  cerrarModalTasaBCV(): void {
+    if (this.modalTasa?.open) {
+      this.modalTasa.close();
+    }
+    if (this.errorModalTasa) {
+      this.errorModalTasa.textContent = "";
+      this.errorModalTasa.hidden = true;
+    }
+    this.focoPrevioTasa?.focus();
+    this.focoPrevioTasa = null;
+  }
+
+  mostrarErrorTasaBCV(mensaje: string): void {
+    if (!this.errorModalTasa) return;
+    this.errorModalTasa.textContent = mensaje;
+    this.errorModalTasa.hidden = false;
   }
 
   descargarArchivo(archivo: iArchivoExportado): void {
@@ -1067,17 +1322,25 @@ export class vInventario implements iInventario {
     if (this.btnAceptarConfirmar) {
       this.btnAceptarConfirmar.textContent = textoBotonAceptar;
     }
-    if (this.modalConfirmar) this.modalConfirmar.hidden = false;
-    this.btnCancelarConfirmar?.focus();
+    if (this.modalConfirmar && !this.modalConfirmar.open) {
+      this.focoPrevioConfirmar = document.activeElement as HTMLElement | null;
+      this.modalConfirmar.showModal();
+      this.btnCancelarConfirmar?.focus();
+    }
   }
 
   cerrarConfirmacion(): void {
-    if (this.modalConfirmar) this.modalConfirmar.hidden = true;
+    if (this.modalConfirmar?.open) {
+      this.modalConfirmar.close();
+    }
     this.callbackConfirmacion = null;
+    this.focoPrevioConfirmar?.focus();
+    this.focoPrevioConfirmar = null;
   }
 
   onAgregarAlTicket(callback: (datos: iDatosAgregarTicket) => void): void {
-    this.btnAgregarAlTicket?.addEventListener("click", () => {
+    const manejar = (e: Event): void => {
+      e.preventDefault();
       const selectProducto = document.getElementById(
         "select-producto-ticket"
       ) as HTMLSelectElement | null;
@@ -1098,6 +1361,47 @@ export class vInventario implements iInventario {
         cantidad: parseFloat(inputCantidad.value),
         tipoOperacion,
       });
+    };
+
+    if (this.formAgregarTicket) {
+      this.formAgregarTicket.addEventListener("submit", manejar);
+    } else {
+      this.btnAgregarAlTicket?.addEventListener("click", manejar);
+    }
+  }
+
+  onCambiarCantidadCarrito(
+    callback: (indice: number, direccion: -1 | 1) => void
+  ): void {
+    const cuerpoTicket = document.getElementById("cuerpo-tabla-ticket");
+    cuerpoTicket?.addEventListener("click", (e: MouseEvent) => {
+      const objetivo = e.target as HTMLElement | null;
+      const boton = objetivo?.closest<HTMLButtonElement>(
+        "[data-cantidad-indice]"
+      );
+      if (!boton) return;
+
+      const indice = Number(boton.dataset.cantidadIndice);
+      const direccion = Number(boton.dataset.cantidadDir) === -1 ? -1 : 1;
+      if (!Number.isNaN(indice)) {
+        callback(indice, direccion);
+      }
+    });
+  }
+
+  onAbrirModalTasaBCV(callback: () => void): void {
+    this.btnTasaBCV?.addEventListener("click", callback);
+  }
+
+  onReintentarTasaBCV(callback: () => void): void {
+    this.btnReintentarTasa?.addEventListener("click", callback);
+  }
+
+  onGuardarTasaManual(callback: (tasa: number) => void): void {
+    this.formTasa?.addEventListener("submit", (e: SubmitEvent) => {
+      e.preventDefault();
+      const valor = parseFloat(this.inputTasaManual?.value ?? "");
+      callback(valor);
     });
   }
 
@@ -1142,12 +1446,17 @@ export class vInventario implements iInventario {
   }
 
   onCambiarFiltrosInventario(callback: () => void): void {
-    this.filtroInvBuscar?.addEventListener("input", callback);
+    let timerBuscar: number | null = null;
+    this.filtroInvBuscar?.addEventListener("input", () => {
+      if (timerBuscar !== null) window.clearTimeout(timerBuscar);
+      timerBuscar = window.setTimeout(callback, 150);
+    });
     this.filtroInvTipo?.addEventListener("change", callback);
     this.filtroInvFiscal?.addEventListener("change", callback);
     this.filtroInvStock?.addEventListener("change", callback);
 
     this.btnLimpiarFiltrosInv?.addEventListener("click", () => {
+      if (timerBuscar !== null) window.clearTimeout(timerBuscar);
       if (this.filtroInvBuscar) this.filtroInvBuscar.value = "";
       if (this.filtroInvTipo) this.filtroInvTipo.value = "todos";
       if (this.filtroInvFiscal) this.filtroInvFiscal.value = "todos";
@@ -1157,11 +1466,16 @@ export class vInventario implements iInventario {
   }
 
   onCambiarFiltrosHistorial(callback: () => void): void {
-    this.filtroHistBuscar?.addEventListener("input", callback);
+    let timerBuscar: number | null = null;
+    this.filtroHistBuscar?.addEventListener("input", () => {
+      if (timerBuscar !== null) window.clearTimeout(timerBuscar);
+      timerBuscar = window.setTimeout(callback, 150);
+    });
     this.filtroHistTipo?.addEventListener("change", callback);
     this.filtroHistFecha?.addEventListener("change", callback);
 
     this.btnLimpiarFiltrosHist?.addEventListener("click", () => {
+      if (timerBuscar !== null) window.clearTimeout(timerBuscar);
       if (this.filtroHistBuscar) this.filtroHistBuscar.value = "";
       if (this.filtroHistTipo) this.filtroHistTipo.value = "todos";
       if (this.filtroHistFecha) this.filtroHistFecha.value = "";

@@ -24,9 +24,11 @@ export class vUsuario {
     selectRol = document.getElementById("input-usr-rol");
     grupoCaja = document.getElementById("grupo-usr-caja");
     inputCaja = document.getElementById("input-usr-caja");
+    formCrearUsuario = document.getElementById("form-crear-usuario");
     btnCrearUsuario = document.getElementById("btn-crear-usuario");
     cuerpoTablaUsuarios = document.getElementById("cuerpo-tabla-usuarios");
     // Cambio de PIN propio
+    formCambiarPin = document.getElementById("form-cambiar-pin");
     errorCambioPin = document.getElementById("error-cambio-pin");
     inputPinActual = document.getElementById("input-pin-actual");
     inputPinNuevo = document.getElementById("input-pin-nuevo");
@@ -179,11 +181,11 @@ export class vUsuario {
             .map((usr) => {
             const esActual = usr.id === usuarioActual.id;
             const claseRol = usr.rol() === "admin"
-                ? "badge-neutro badge-solido"
+                ? "badge-neutro badge-admin"
                 : "badge-neutro";
             const botonAccion = esActual
                 ? '<span class="detalle-secundario">Sesión actual</span>'
-                : `<button type="button" class="btn btn-texto" data-eliminar-usuario-id="${this.escaparHtml(usr.id)}">Eliminar</button>`;
+                : `<button type="button" class="btn btn-texto btn-peligro-texto" data-eliminar-usuario-id="${this.escaparHtml(usr.id)}" aria-label="Eliminar usuario ${this.escaparHtml(usr.nombre)}">Eliminar</button>`;
             return `
           <tr>
             <td><strong>${this.escaparHtml(usr.nombre)}</strong></td>
@@ -266,7 +268,8 @@ export class vUsuario {
         this.btnCerrarSesion?.addEventListener("click", callback);
     }
     onCrearUsuario(callback) {
-        this.btnCrearUsuario?.addEventListener("click", () => {
+        const manejar = (e) => {
+            e.preventDefault();
             const rol = this.selectRol?.value === "admin" ? "admin" : "cajero";
             callback({
                 nombre: this.inputNombre?.value ?? "",
@@ -275,12 +278,25 @@ export class vUsuario {
                 rol,
                 cajaAsignada: this.inputCaja?.value ?? "Caja 1",
             });
-        });
+        };
+        if (this.formCrearUsuario) {
+            this.formCrearUsuario.addEventListener("submit", manejar);
+        }
+        else {
+            this.btnCrearUsuario?.addEventListener("click", manejar);
+        }
     }
     onCambiarMiPin(callback) {
-        this.btnCambiarPin?.addEventListener("click", () => {
+        const manejar = (e) => {
+            e.preventDefault();
             callback(this.inputPinActual?.value ?? "", this.inputPinNuevo?.value ?? "");
-        });
+        };
+        if (this.formCambiarPin) {
+            this.formCambiarPin.addEventListener("submit", manejar);
+        }
+        else {
+            this.btnCambiarPin?.addEventListener("click", manejar);
+        }
     }
     onSolicitarEliminarUsuario(callback) {
         this.cuerpoTablaUsuarios?.addEventListener("click", (e) => {

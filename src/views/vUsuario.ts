@@ -61,12 +61,18 @@ export class vUsuario implements iUsuario {
   private inputCaja = document.getElementById(
     "input-usr-caja"
   ) as HTMLInputElement | null;
+  private formCrearUsuario = document.getElementById(
+    "form-crear-usuario"
+  ) as HTMLFormElement | null;
   private btnCrearUsuario = document.getElementById("btn-crear-usuario");
   private cuerpoTablaUsuarios = document.getElementById(
     "cuerpo-tabla-usuarios"
   );
 
   // Cambio de PIN propio
+  private formCambiarPin = document.getElementById(
+    "form-cambiar-pin"
+  ) as HTMLFormElement | null;
   private errorCambioPin = document.getElementById("error-cambio-pin");
   private inputPinActual = document.getElementById(
     "input-pin-actual"
@@ -230,12 +236,14 @@ export class vUsuario implements iUsuario {
         const esActual = usr.id === usuarioActual.id;
         const claseRol =
           usr.rol() === "admin"
-            ? "badge-neutro badge-solido"
+            ? "badge-neutro badge-admin"
             : "badge-neutro";
         const botonAccion = esActual
           ? '<span class="detalle-secundario">Sesión actual</span>'
-          : `<button type="button" class="btn btn-texto" data-eliminar-usuario-id="${this.escaparHtml(
+          : `<button type="button" class="btn btn-texto btn-peligro-texto" data-eliminar-usuario-id="${this.escaparHtml(
               usr.id
+            )}" aria-label="Eliminar usuario ${this.escaparHtml(
+              usr.nombre
             )}">Eliminar</button>`;
 
         return `
@@ -321,7 +329,8 @@ export class vUsuario implements iUsuario {
   }
 
   onCrearUsuario(callback: (datos: iDatosNuevoUsuario) => void): void {
-    this.btnCrearUsuario?.addEventListener("click", () => {
+    const manejar = (e: Event): void => {
+      e.preventDefault();
       const rol: RolUsuario =
         this.selectRol?.value === "admin" ? "admin" : "cajero";
 
@@ -332,18 +341,31 @@ export class vUsuario implements iUsuario {
         rol,
         cajaAsignada: this.inputCaja?.value ?? "Caja 1",
       });
-    });
+    };
+
+    if (this.formCrearUsuario) {
+      this.formCrearUsuario.addEventListener("submit", manejar);
+    } else {
+      this.btnCrearUsuario?.addEventListener("click", manejar);
+    }
   }
 
   onCambiarMiPin(
     callback: (pinActual: string, pinNuevo: string) => void
   ): void {
-    this.btnCambiarPin?.addEventListener("click", () => {
+    const manejar = (e: Event): void => {
+      e.preventDefault();
       callback(
         this.inputPinActual?.value ?? "",
         this.inputPinNuevo?.value ?? ""
       );
-    });
+    };
+
+    if (this.formCambiarPin) {
+      this.formCambiarPin.addEventListener("submit", manejar);
+    } else {
+      this.btnCambiarPin?.addEventListener("click", manejar);
+    }
   }
 
   onSolicitarEliminarUsuario(callback: (id: string) => void): void {
