@@ -45,9 +45,33 @@ export class mInventario {
   private _historialTransacciones: mTransaccion[] = [];
   private _tasaActualBCV: number = 0;
   private _tieneTasaBCV: boolean = false;
+  private _modoNube: boolean = false;
 
-  constructor() {
-    this.cargarDeStorage();
+  constructor(modoNube: boolean = false) {
+    this._modoNube = modoNube;
+    if (!modoNube) {
+      this.cargarDeStorage();
+    }
+  }
+
+  get modoNube(): boolean {
+    return this._modoNube;
+  }
+
+  cargarDesdeDatos(
+    productos: iProductoSerializado[],
+    transacciones: iTransaccionSerializada[],
+    tasaBCV: number,
+    tieneTasaBCV: boolean
+  ): void {
+    this._listaProductos = this.reconstruirProductos(productos);
+    const { historial } = this.reconstruirHistorial(transacciones);
+    this._historialTransacciones = historial;
+    this._carritoActual = [];
+    if (tieneTasaBCV && tasaBCV > 0) {
+      this._tasaActualBCV = tasaBCV;
+      this._tieneTasaBCV = true;
+    }
   }
 
   get listaProductos(): mProducto[] {
@@ -67,7 +91,9 @@ export class mInventario {
     if (!Number.isNaN(tasa) && tasa > 0) {
       this._tasaActualBCV = tasa;
       this._tieneTasaBCV = true;
-      localStorage.setItem(KEY_TASA_BCV, String(tasa));
+      if (!this._modoNube) {
+        localStorage.setItem(KEY_TASA_BCV, String(tasa));
+      }
     }
   }
 
@@ -787,11 +813,13 @@ export class mInventario {
   }
 
   guardarProductosEnStorage(): void {
+    if (this._modoNube) return;
     const planos = this._listaProductos.map((prod) => prod.toJSON());
     localStorage.setItem(KEY_PRODUCTOS, JSON.stringify(planos));
   }
 
   private guardarHistorialEnStorage(): void {
+    if (this._modoNube) return;
     const planos = this._historialTransacciones.map((tx) => tx.toJSON());
     localStorage.setItem(KEY_HISTORIAL, JSON.stringify(planos));
   }

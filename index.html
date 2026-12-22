@@ -5,8 +5,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mi Negocio — Gestión de Inventario</title>
-  <link rel="stylesheet" href="./styles/styles.css">
-  <link rel="shortcut icon" href="./Resources/images.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#141415" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Mi Negocio" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
 </head>
 
 <body>
@@ -104,6 +108,121 @@
         </form>
       </div>
 
+      <!-- BLOQUE 3: AUTENTICACIÓN EN LA NUBE (SUPABASE) -->
+      <div id="bloque-auth-nube" class="login-bloque" hidden>
+        <div class="login-cabecera">
+          <span class="card-etiqueta">Mi Negocio · Sincronización en la nube</span>
+          <h1>Acceso a tu negocio</h1>
+          <p class="subtitulo-seccion">Inicia sesión o crea la cuenta principal de tu bodega</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Opciones de acceso">
+          <button type="button" id="tab-auth-login" class="auth-tab activo" role="tab" aria-selected="true"
+            aria-controls="form-login-nube">Iniciar sesión</button>
+          <button type="button" id="tab-auth-registro" class="auth-tab" role="tab" aria-selected="false"
+            aria-controls="form-registro-nube">Registrar negocio</button>
+        </div>
+
+        <div id="error-auth-nube" class="mensaje-error-inline" role="alert" hidden></div>
+        <div id="estado-auth-nube" class="mensaje-estado-inline" role="status" aria-live="polite" hidden></div>
+
+        <form id="form-login-nube" class="login-formulario" novalidate>
+          <div class="campo-formulario">
+            <label for="auth-login-correo">Correo electrónico</label>
+            <input type="email" id="auth-login-correo" autocomplete="email" placeholder="correo@negocio.com">
+          </div>
+
+          <div class="campo-formulario">
+            <label for="auth-login-password">Contraseña</label>
+            <div class="password-wrap">
+              <input type="password" id="auth-login-password" autocomplete="current-password" placeholder="••••••">
+              <button type="button" class="btn-toggle-pin" data-toggle-password="auth-login-password"
+                aria-label="Mostrar contraseña" aria-pressed="false">
+                <svg class="icono-ojo icono-ojo-abrir" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg class="icono-ojo icono-ojo-ocultar" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="btn-auth-login" class="btn btn-primario">Iniciar sesión</button>
+        </form>
+
+        <form id="form-registro-nube" class="login-formulario" novalidate hidden>
+          <div class="campo-formulario">
+            <label for="auth-reg-nombre">Tu nombre</label>
+            <input type="text" id="auth-reg-nombre" autocomplete="name" placeholder="Ej: Leiro Peroza">
+          </div>
+
+          <div class="campo-formulario">
+            <label for="auth-reg-negocio">Nombre del negocio</label>
+            <input type="text" id="auth-reg-negocio" autocomplete="organization" placeholder="Ej: Bodega La Esquina">
+          </div>
+
+          <div class="campo-formulario">
+            <label for="auth-reg-correo">Correo electrónico</label>
+            <input type="email" id="auth-reg-correo" autocomplete="email" placeholder="correo@negocio.com">
+          </div>
+
+          <div class="campo-formulario">
+            <label for="auth-reg-password">Contraseña (mín. 6 caracteres)</label>
+            <div class="password-wrap">
+              <input type="password" id="auth-reg-password" autocomplete="new-password" placeholder="••••••">
+              <button type="button" class="btn-toggle-pin" data-toggle-password="auth-reg-password"
+                aria-label="Mostrar contraseña" aria-pressed="false">
+                <svg class="icono-ojo icono-ojo-abrir" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg class="icono-ojo icono-ojo-ocultar" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="btn-auth-registro" class="btn btn-primario">Crear negocio</button>
+        </form>
+      </div>
+
+      <!-- BLOQUE 4: COMPLETAR ONBOARDING TRAS CONFIRMAR CORREO -->
+      <div id="bloque-completar-negocio" class="login-bloque" hidden>
+        <div class="login-cabecera">
+          <span class="card-etiqueta">Paso final</span>
+          <h1>Completar datos de mi negocio</h1>
+          <p id="comp-correo-usuario" class="subtitulo-seccion">Tu correo fue confirmado. Define los datos iniciales</p>
+        </div>
+
+        <div id="error-completar-negocio" class="mensaje-error-inline" role="alert" hidden></div>
+
+        <form id="form-completar-negocio" class="login-formulario" novalidate>
+          <div class="campo-formulario">
+            <label for="comp-nombre">Tu nombre</label>
+            <input type="text" id="comp-nombre" autocomplete="name" placeholder="Ej: Leiro Peroza">
+          </div>
+
+          <div class="campo-formulario">
+            <label for="comp-negocio">Nombre del negocio</label>
+            <input type="text" id="comp-negocio" autocomplete="organization" placeholder="Ej: Bodega La Esquina">
+          </div>
+
+          <button type="submit" id="btn-completar-negocio" class="btn btn-primario">Completar y entrar</button>
+          <button type="button" id="btn-completar-salir" class="btn btn-secundario">Cerrar sesión</button>
+        </form>
+      </div>
+
     </div>
   </div>
 
@@ -190,7 +309,12 @@
         <div class="titulo-seccion">
           <h1 id="titulo-cabecera">Inventario</h1>
         </div>
-        <div class="indicador-api">
+        <div class="indicador-api indicadores-cabecera">
+          <button type="button" id="estado-conexion" class="estado-conexion is-local" aria-live="polite"
+            title="Estado de conexión y sincronización">
+            <span class="estado-conexion-punto" aria-hidden="true"></span>
+            <span id="estado-conexion-texto">Modo local</span>
+          </button>
           <button type="button" id="tasa-bcv" class="tasa-bcv is-loading" aria-live="polite" aria-busy="true"
             aria-haspopup="dialog" title="Consultar o ajustar tasa BCV">
             <span class="tasa-bcv-punto" aria-hidden="true"></span>
@@ -227,6 +351,7 @@
                 </svg>
               </div>
             </div>
+            <button type="button" id="btn-migrar-nube" class="btn btn-secundario" hidden>Migrar datos locales a la Nube</button>
             <button type="button" id="btn-exportar-respaldo" class="btn btn-secundario">Respaldar</button>
             <button type="button" id="btn-importar-respaldo" class="btn btn-secundario">Restaurar</button>
             <input type="file" id="input-importar-respaldo" accept=".json,application/json" hidden>
@@ -932,7 +1057,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="./dist/main.js"></script>
+  <script type="module" src="/src/main.ts"></script>
 </body>
 
 </html>

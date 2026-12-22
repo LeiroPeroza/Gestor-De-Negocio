@@ -1,4 +1,8 @@
 import {
+  iInvitacionOperador,
+  iPerfilNube,
+} from "../interfaces/iRepositorio.js";
+import {
   iCredencialesLogin,
   iDatosConfigInicial,
   iDatosNuevoUsuario,
@@ -81,6 +85,8 @@ export class vUsuario implements iUsuario {
     "input-pin-nuevo"
   ) as HTMLInputElement | null;
   private btnCambiarPin = document.getElementById("btn-cambiar-pin");
+  private modoNube: boolean = false;
+  private callbackEliminarInvitacion: ((id: string) => void) | null = null;
 
   constructor() {
     this.selectRol?.addEventListener("change", () =>
@@ -88,6 +94,125 @@ export class vUsuario implements iUsuario {
     );
     this.actualizarCampoCaja();
     this.registrarBotonesVerPassword();
+    this.registrarEliminarInvitacion();
+  }
+
+  private registrarEliminarInvitacion(): void {
+    this.cuerpoTablaUsuarios?.addEventListener("click", (e: MouseEvent) => {
+      const objetivo = e.target as HTMLElement | null;
+      const boton = objetivo?.closest<HTMLButtonElement>(
+        "[data-eliminar-invitacion-id]"
+      );
+      if (!boton?.dataset.eliminarInvitacionId) return;
+      this.callbackEliminarInvitacion?.(boton.dataset.eliminarInvitacionId);
+    });
+  }
+
+  onSolicitarEliminarInvitacion(callback: (id: string) => void): void {
+    this.callbackEliminarInvitacion = callback;
+  }
+
+  configurarModoNube(esNube: boolean): void {
+    this.modoNube = esNube;
+    const lblUsuario = document.querySelector<HTMLLabelElement>(
+      'label[for="input-usr-usuario"]'
+    );
+    const lblPin = document.querySelector<HTMLLabelElement>(
+      'label[for="input-usr-pin"]'
+    );
+    const grupoPinActual = this.inputPinActual?.closest<HTMLElement>(
+      ".campo-formulario"
+    );
+    const lblPinNuevo = document.querySelector<HTMLLabelElement>(
+      'label[for="input-pin-nuevo"]'
+    );
+    const tituloCambio = document.querySelector<HTMLElement>(
+      "#pantalla-usuarios .cabecera-secundaria h3"
+    );
+
+    if (esNube) {
+      if (lblUsuario) lblUsuario.textContent = "Correo electrónico a invitar";
+      if (this.inputUsuario) this.inputUsuario.placeholder = "correo@ejemplo.com";
+      if (lblPin) lblPin.closest<HTMLElement>(".campo-formulario")?.setAttribute("hidden", "");
+      if (grupoPinActual) grupoPinActual.hidden = true;
+      if (lblPinNuevo) lblPinNuevo.textContent = "Nueva contraseña (mín. 6 caracteres)";
+      if (tituloCambio) tituloCambio.textContent = "Cambiar mi contraseña";
+      if (this.btnCrearUsuario) this.btnCrearUsuario.textContent = "Invitar operador";
+      if (this.btnCambiarPin) this.btnCambiarPin.textContent = "Actualizar contraseña";
+    } else {
+      if (lblUsuario) lblUsuario.textContent = "Usuario de acceso";
+      if (this.inputUsuario) this.inputUsuario.placeholder = "Ej: maria";
+      if (lblPin) lblPin.closest<HTMLElement>(".campo-formulario")?.removeAttribute("hidden");
+      if (grupoPinActual) grupoPinActual.hidden = false;
+      if (lblPinNuevo) lblPinNuevo.textContent = "Nuevo PIN (mín. 4 caracteres)";
+      if (tituloCambio) tituloCambio.textContent = "Cambiar mi PIN de acceso";
+      if (this.btnCrearUsuario) this.btnCrearUsuario.textContent = "Crear usuario";
+      if (this.btnCambiarPin) this.btnCambiarPin.textContent = "Actualizar PIN";
+    }
+  }
+
+  renderizarEquipoNube(
+    perfiles: iPerfilNube[],
+    invitaciones: iInvitacionOperador[],
+    usuarioActualId: string
+  ): void {
+    if (!this.cuerpoTablaUsuarios) return;
+
+    const filasPerfiles = perfiles.map((p) => {
+      const esActual = p.id === usuarioActualId;
+      const claseRol =
+        p.rol === "ADMIN" ? "badge-neutro badge-admin" : "badge-neutro";
+      const etiquetaRol = p.rol === "ADMIN" ? "Administrador" : "Operador";
+      const asignacion = p.activo
+        ? p.rol === "ADMIN"
+          ? "Acceso total"
+          : `Asignado a ${p.cajaAsignada}`
+        : "Desactivado";
+      const accion = esActual
+        ? '<span class="detalle-secundario">Sesión actual</span>'
+        : p.activo
+          ? `<button type="button" class="btn btn-texto btn-peligro-texto" data-eliminar-usuario-id="${this.escaparHtml(
+              p.id
+            )}" aria-label="Desactivar usuario ${this.escaparHtml(
+              p.nombre
+            )}">Desactivar</button>`
+          : '<span class="detalle-secundario">Inactivo</span>';
+
+      return `
+        <tr>
+          <td><strong>${this.escaparHtml(p.nombre)}</strong></td>
+          <td>${this.escaparHtml(p.correo)}</td>
+          <td><span class="${claseRol}">${etiquetaRol}</span></td>
+          <td>${this.escaparHtml(asignacion)}</td>
+          <td class="celda-numero">${accion}</td>
+        </tr>
+      `;
+    });
+
+    const filasInv = invitaciones.map((inv) => {
+      const etiquetaRol = inv.rol === "ADMIN" ? "Administrador" : "Operador";
+      return `
+        <tr>
+          <td><strong>${this.escaparHtml(inv.nombre)}</strong><span class="detalle-secundario">Invitación pendiente</span></td>
+          <td>${this.escaparHtml(inv.correo)}</td>
+          <td><span class="badge-neutro badge-aviso">${etiquetaRol}</span></td>
+          <td>${this.escaparHtml(inv.cajaAsignada)}</td>
+          <td class="celda-numero"><button type="button" class="btn btn-texto btn-peligro-texto" data-eliminar-invitacion-id="${this.escaparHtml(
+            inv.id
+          )}" aria-label="Cancelar invitación de ${this.escaparHtml(
+            inv.nombre
+          )}">Cancelar</button></td>
+        </tr>
+      `;
+    });
+
+    this.cuerpoTablaUsuarios.innerHTML = [...filasPerfiles, ...filasInv].join(
+      ""
+    );
+  }
+
+  get esModoNube(): boolean {
+    return this.modoNube;
   }
 
   private registrarBotonesVerPassword(): void {

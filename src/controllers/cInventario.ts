@@ -2,6 +2,7 @@ import {
   iDatosAgregarTicket,
   iInventario,
 } from "../interfaces/iInventario.js";
+import { iRepositorio } from "../interfaces/iRepositorio.js";
 import { mExportador } from "../models/mExportador.js";
 import { mExportadorCierreCSV } from "../models/mExportadorCierreCSV.js";
 import { mExportadorRespaldoJSON } from "../models/mExportadorRespaldoJSON.js";
@@ -11,12 +12,18 @@ import { mUsuario } from "../models/mUsuario.js";
 export class cInventario {
   private modelo: mInventario;
   private vista: iInventario;
+  private repositorio: iRepositorio;
   private usuarioActual: mUsuario | null = null;
   private alSolicitarEdicion: ((codigo: string) => void) | null = null;
 
-  constructor(modelo: mInventario, vista: iInventario) {
+  constructor(
+    modelo: mInventario,
+    vista: iInventario,
+    repositorio: iRepositorio
+  ) {
     this.modelo = modelo;
     this.vista = vista;
+    this.repositorio = repositorio;
 
     this.vista.onAgregarAlTicket((datos) => this.agregarAlTicket(datos));
     this.vista.onCambiarCantidadCarrito((indice, direccion) =>
@@ -34,7 +41,15 @@ export class cInventario {
     this.vista.onReintentarTasaBCV(() => {
       void this.cargarTasaBCV(true);
     });
-    this.vista.onGuardarTasaManual((tasa) => this.guardarTasaManual(tasa));
+    this.vista.onGuardarTasaManual((tasa) => {
+      void this.guardarTasaManual(tasa);
+    });
+    this.vista.onMigrarNube(() => this.solicitarMigracionNube());
+    this.vista.onSincronizarPendientes(() => {
+      if (this.repositorio.modo === "nube") {
+        void this.sincronizarColaYRecargar(true);
+      }
+    });
 
     window.addEventListener("beforeunload", (e: BeforeUnloadEvent) => {
       if (this.modelo.carritoActual.length > 0) {
@@ -42,7 +57,21 @@ export class cInventario {
         e.returnValue = "";
       }
     });
-    this.vista.onProcesarTicket(() => this.procesarTicket());
+
+    window.addEventListener("online", () => {
+      this.refrescarIndicadorConexion();
+      if (this.repositorio.modo === "nube" && this.usuarioActual) {
+        void this.sincronizarColaYRecargar(false);
+      }
+    });
+
+    window.addEventListener("offline", () => {
+      this.refrescarIndicadorConexion();
+    });
+
+    this.vista.onProcesarTicket(() => {
+      void this.procesarTicket();
+    });
     this.vista.onCancelarTicket(() => this.cancelarTicket());
     this.vista.onEditarProducto((codigo) => {
       if (!this.usuarioActual?.puedeGestionarProductos()) return;
@@ -79,13 +108,124 @@ export class cInventario {
 
   establecerUsuarioActual(usuario: mUsuario | null): void {
     this.usuarioActual = usuario;
+    this.refrescarIndicadorConexion();
+
     if (usuario) {
       this.vista.aplicarPermisos(usuario);
-      this.refrescarVistas();
+      this.vista.configurarModoNube(
+        this.repositorio.modo === "nube",
+        usuario.puedeGestionarUsuarios()
+      );
+      if (this.repositorio.modo === "nube") {
+        void this.cargarDatosDeRepositorio();
+      } else {
+        this.refrescarVistas();
+      }
     }
   }
 
+  private refrescarIndicadorConexion(): void {
+    if (this.repositorio.modo === "local") {
+      this.vista.actualizarEstadoConexion("Modo local", "local");
+      return;
+    }
+
+    const pendientes = this.repositorio.contarPendientes();
+    if (!navigator.onLine) {
+      this.vista.actualizarEstadoConexion(
+        pendientes > 0 ? `Sin conexión (${pendientes})` : "Sin conexión",
+        "offline"
+      );
+      return;
+    }
+
+    if (pendientes > 0) {
+      this.vista.actualizarEstadoConexion(
+        `Pendientes: ${pendientes}`,
+        "sincronizando"
+      );
+      return;
+    }
+
+    this.vista.actualizarEstadoConexion("En línea", "online");
+  }
+
+  async cargarDatosDeRepositorio(): Promise<void> {
+    if (this.repositorio.modo === "nube") {
+      this.vista.actualizarEstadoConexion("Sincronizando...", "sincronizando");
+      await this.repositorio.sincronizarPendientes();
+    }
+
+    const datos = await this.repositorio.cargarDatosNegocio();
+    this.modelo.cargarDesdeDatos(
+      datos.productos,
+      datos.transacciones,
+      datos.tasaBCV,
+      datos.tieneTasaBCV
+    );
+
+    if (datos.tieneTasaBCV && datos.tasaBCV > 0) {
+      this.vista.actualizarTasaBCV(
+        navigator.onLine
+          ? `Tasa BCV: Bs ${datos.tasaBCV.toFixed(2)}`
+          : `Tasa BCV (offline): Bs ${datos.tasaBCV.toFixed(2)}`,
+        navigator.onLine ? "ok" : "offline"
+      );
+    }
+
+    this.refrescarIndicadorConexion();
+    this.refrescarVistas();
+  }
+
+  private async sincronizarColaYRecargar(notificar: boolean): Promise<void> {
+    this.vista.actualizarEstadoConexion("Sincronizando...", "sincronizando");
+    const res = await this.repositorio.sincronizarPendientes();
+    await this.cargarDatosDeRepositorio();
+
+    if (notificar) {
+      if (res.procesadas > 0) {
+        this.vista.mostrarNotificacion(
+          `Se sincronizaron ${res.procesadas} operaciones pendientes.`
+        );
+      } else if (res.pendientes > 0) {
+        this.vista.mostrarNotificacion(
+          `Aún quedan ${res.pendientes} operaciones pendientes por sincronizar.`
+        );
+      } else {
+        this.vista.mostrarNotificacion("Todo está sincronizado con la nube.");
+      }
+    }
+  }
+
+  private solicitarMigracionNube(): void {
+    if (
+      this.repositorio.modo !== "nube" ||
+      !this.repositorio.migrarDatosLocalesANube ||
+      !this.usuarioActual?.puedeGestionarUsuarios()
+    ) {
+      return;
+    }
+
+    this.vista.abrirConfirmacion(
+      "Migrar datos locales a la Nube",
+      "Se subirán los artículos y transacciones guardados previamente en este dispositivo hacia tu cuenta en Supabase. Los registros locales no se borrarán.",
+      () => {
+        void (async () => {
+          const res = await this.repositorio.migrarDatosLocalesANube?.();
+          if (res) {
+            this.vista.mostrarNotificacion(res.mensaje);
+            if (res.ok) {
+              await this.cargarDatosDeRepositorio();
+            }
+          }
+        })();
+      },
+      "Migrar datos"
+    );
+  }
+
   iniciar(): void {
+    this.refrescarIndicadorConexion();
     this.refrescarVistas();
     void this.cargarTasaBCV();
   }
@@ -213,6 +353,13 @@ export class cInventario {
   private solicitarBorrarHistorial(): void {
     if (!this.usuarioActual?.puedeBorrarHistorial()) return;
 
+    if (this.repositorio.modo === "nube") {
+      this.vista.mostrarNotificacion(
+        "En modo nube el historial está protegido por auditoría y no se borra de forma masiva."
+      );
+      return;
+    }
+
     if (this.modelo.historialTransacciones.length === 0) {
       this.vista.mostrarNotificacion(
         "El historial de transacciones ya se encuentra vacío."
@@ -242,9 +389,24 @@ export class cInventario {
       "Eliminar artículo",
       `¿Seguro que deseas eliminar "${producto.nombre}" del catálogo? Las transacciones históricas existentes se conservarán.`,
       () => {
-        const resultado = this.modelo.eliminarProducto(codigo);
-        this.refrescarVistas();
-        this.vista.mostrarNotificacion(resultado.mensaje);
+        void (async () => {
+          if (this.repositorio.modo === "nube") {
+            const resNube = await this.repositorio.eliminarProducto(codigo);
+            if (!resNube.ok) {
+              this.vista.mostrarNotificacion(resNube.mensaje);
+              return;
+            }
+            this.modelo.eliminarProducto(codigo);
+            this.refrescarIndicadorConexion();
+            this.refrescarVistas();
+            this.vista.mostrarNotificacion(resNube.mensaje);
+            return;
+          }
+
+          const resultado = this.modelo.eliminarProducto(codigo);
+          this.refrescarVistas();
+          this.vista.mostrarNotificacion(resultado.mensaje);
+        })();
       },
       "Eliminar"
     );
@@ -304,7 +466,7 @@ export class cInventario {
     );
   }
 
-  private guardarTasaManual(tasa: number): void {
+  private async guardarTasaManual(tasa: number): Promise<void> {
     if (Number.isNaN(tasa) || tasa <= 0) {
       this.vista.mostrarErrorTasaBCV(
         "Ingresa una tasa válida mayor a 0 (ej: 948.46)."
@@ -312,7 +474,10 @@ export class cInventario {
       return;
     }
 
-    this.modelo.tasaActualBCV = +tasa.toFixed(2);
+    const valor = +tasa.toFixed(2);
+    this.modelo.tasaActualBCV = valor;
+    await this.repositorio.guardarTasaBCV(valor);
+    this.refrescarIndicadorConexion();
     this.vista.actualizarTasaBCV(
       `Tasa BCV (manual): Bs ${this.modelo.tasaActualBCV.toFixed(2)}`,
       "ok"
@@ -333,11 +498,50 @@ export class cInventario {
     );
   }
 
-  private procesarTicket(): void {
+  private async procesarTicket(): Promise<void> {
     this.vista.limpiarErrorTicket();
     this.vista.establecerProcesandoTicket(true);
 
     const encabezado = this.vista.obtenerEncabezadoTicket();
+
+    if (this.repositorio.modo === "nube") {
+      if (this.modelo.carritoActual.length === 0) {
+        this.vista.establecerProcesandoTicket(false);
+        this.vista.mostrarErrorTicket(
+          "Agrega al menos un artículo a la lista antes de procesar el ticket."
+        );
+        return;
+      }
+
+      const itemsCopia = [...this.modelo.carritoActual];
+      const resNube = await this.repositorio.registrarTransaccion(
+        encabezado,
+        itemsCopia,
+        this.modelo.tasaActualBCV
+      );
+
+      this.vista.establecerProcesandoTicket(false);
+
+      if (!resNube.ok) {
+        this.vista.mostrarErrorTicket(resNube.mensaje);
+        return;
+      }
+
+      if (resNube.enColaOffline) {
+        this.modelo.procesarTicket(encabezado);
+      } else {
+        this.modelo.limpiarCarrito();
+        await this.cargarDatosDeRepositorio();
+      }
+
+      this.refrescarIndicadorConexion();
+      this.vista.reiniciarFormularioTicket();
+      this.refrescarVistas();
+      this.vista.mostrarPantalla("historial");
+      this.vista.mostrarNotificacion(resNube.mensaje);
+      return;
+    }
+
     const resultado = this.modelo.procesarTicket(encabezado);
 
     this.vista.establecerProcesandoTicket(false);
@@ -378,6 +582,9 @@ export class cInventario {
       if (!datos.promedio) throw new Error("Respuesta sin tasa promedio");
 
       this.modelo.tasaActualBCV = datos.promedio;
+      if (this.usuarioActual) {
+        await this.repositorio.guardarTasaBCV(datos.promedio);
+      }
       this.vista.actualizarTasaBCV(
         `Tasa BCV: Bs ${this.modelo.tasaActualBCV.toFixed(2)}`,
         "ok"

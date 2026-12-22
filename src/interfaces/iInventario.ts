@@ -18,6 +18,7 @@ export type PantallaApp =
   | "ticket"
   | "usuarios";
 export type EstadoTasaBCV = "cargando" | "ok" | "offline";
+export type EstadoConexion = "local" | "online" | "offline" | "sincronizando";
 export type PeriodoPanel = "hoy" | "historico";
 
 export interface iResumenStock {
@@ -38,6 +39,8 @@ export interface iInventario {
   mostrarPantalla(pantalla: PantallaApp): void;
   aplicarPermisos(usuario: mUsuario): void;
   actualizarTasaBCV(texto: string, estado: EstadoTasaBCV): void;
+  actualizarEstadoConexion(texto: string, estado: EstadoConexion): void;
+  configurarModoNube(esNube: boolean, esAdmin: boolean): void;
   obtenerEncabezadoTicket(): iDatosEncabezadoTicket;
   obtenerFiltrosInventario(): iFiltrosInventario;
   obtenerFiltrosHistorial(): iFiltrosHistorial;
@@ -100,6 +103,8 @@ export interface iInventario {
   onReintentarTasaBCV(callback: () => void): void;
   onGuardarTasaManual(callback: (tasa: number) => void): void;
   onAbrirModalTasaBCV(callback: () => void): void;
+  onMigrarNube(callback: () => void): void;
+  onSincronizarPendientes(callback: () => void): void;
   onProcesarTicket(callback: () => void): void;
   onCancelarTicket(callback: () => void): void;
   onEditarProducto(callback: (codigo: string) => void): void;
