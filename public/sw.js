@@ -1,17 +1,21 @@
-const CACHE_NAME = "mi-negocio-cache-v1";
-const PRECACHE_URLS = [
-  "/",
-  "/index.html",
-  "/manifest.json",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-];
+const CACHE_NAME = "mi-negocio-cache-v2";
+
+function urlEnScope(rutaRelativa) {
+  return new URL(rutaRelativa, self.registration.scope).href;
+}
 
 self.addEventListener("install", (event) => {
+  const precacheUrls = [
+    urlEnScope("./"),
+    urlEnScope("index.html"),
+    urlEnScope("manifest.json"),
+    urlEnScope("icons/icon-192.png"),
+    urlEnScope("icons/icon-512.png"),
+  ];
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) => cache.addAll(precacheUrls))
       .then(() => self.skipWaiting())
   );
 });
@@ -54,18 +58,19 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navegación SPA: Network-First con respaldo offline a /index.html
+  // Navegación SPA: Network-First con respaldo offline al index.html del scope actual
   if (req.mode === "navigate") {
+    const indexUrl = urlEnScope("index.html");
     event.respondWith(
       fetch(req)
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(indexUrl, copy));
           }
           return response;
         })
-        .catch(() => caches.match("/index.html"))
+        .catch(() => caches.match(indexUrl))
     );
     return;
   }

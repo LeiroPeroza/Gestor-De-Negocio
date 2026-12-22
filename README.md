@@ -57,6 +57,9 @@ Nació de la necesidad real de organizar las operaciones diarias de una bodega e
 ## Estructura del proyecto
 
 ```text
+├── .github/
+│   └── workflows/
+│       └── deploy-pages.yml
 ├── index.html
 ├── package.json
 ├── vite.config.ts
@@ -134,7 +137,7 @@ Nació de la necesidad real de organizar las operaciones diarias de una bodega e
    ```powershell
    npm run dev
    ```
-4. Compila para producción (genera `dist/` listo para Netlify Drop):
+4. Compila para producción (genera `dist/`; se despliega automáticamente en **GitHub Pages** mediante GitHub Actions al hacer push/merge a `main`, o manualmente en Netlify Drop):
    ```powershell
    npm run build
    ```
