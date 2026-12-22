@@ -19,7 +19,8 @@ import { vUsuario } from "./views/vUsuario.js";
 function registrarServiceWorker(): void {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/sw.js").catch((err) => {
+      const swUrl = new URL("./sw.js", window.location.href).href;
+      navigator.serviceWorker.register(swUrl).catch((err) => {
         console.warn("No se pudo registrar el Service Worker:", err);
       });
     });

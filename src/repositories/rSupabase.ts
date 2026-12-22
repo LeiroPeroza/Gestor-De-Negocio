@@ -310,7 +310,7 @@ export class rSupabase implements iRepositorio {
       email,
       password,
       options: {
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: new URL("./", window.location.href).href,
         data: {
           nombre,
           nombre_negocio: negocio,
