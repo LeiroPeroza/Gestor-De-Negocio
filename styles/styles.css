@@ -306,6 +306,131 @@ select {
   color: var(--text-secondary);
 }
 
+.indicadores-cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.estado-conexion {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  gap: 6px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.estado-conexion:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-control);
+}
+
+.estado-conexion-punto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.estado-conexion.is-online .estado-conexion-punto {
+  background-color: var(--sem-positive);
+}
+
+.estado-conexion.is-offline {
+  border-style: dashed;
+  border-color: var(--sem-negative-border);
+  color: var(--sem-negative);
+}
+
+.estado-conexion.is-offline .estado-conexion-punto {
+  background-color: var(--sem-negative);
+}
+
+.estado-conexion.is-syncing {
+  border-color: var(--sem-warning-border);
+  color: var(--sem-warning);
+}
+
+.estado-conexion.is-syncing .estado-conexion-punto {
+  background-color: var(--sem-warning);
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+}
+
+.auth-tab {
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.auth-tab.activo {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.mensaje-estado-inline {
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-1);
+  background-color: var(--sem-positive-bg);
+  border: 1px solid var(--sem-positive-border);
+  border-left: 3px solid var(--sem-positive);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--sem-positive);
+}
+
+.campo-formulario input[type="email"] {
+  height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: var(--text-body);
+  line-height: 20px;
+  width: 100%;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.campo-formulario input[type="email"]:hover {
+  border-color: var(--border-control-hover);
+}
+
 /* INDICADOR VIVO TASA BCV */
 .tasa-bcv {
   display: inline-flex;
@@ -1726,6 +1851,7 @@ body:has(#pantalla-login:not([hidden])) .contenedor-principal {
 /* EVITAR AUTO-ZOOM EN IOS SAFARI Y MEJORAR OBJETIVOS TÁCTILES */
 @media (max-width: 768px), (pointer: coarse) {
   .campo-formulario input[type="text"],
+  .campo-formulario input[type="email"],
   .campo-formulario input[type="number"],
   .campo-formulario input[type="date"],
   .campo-formulario input[type="password"],

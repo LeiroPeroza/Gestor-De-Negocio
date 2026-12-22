@@ -3,6 +3,7 @@ import {
   iCierreDiario,
 } from "../interfaces/iExportacion.js";
 import {
+  EstadoConexion,
   EstadoTasaBCV,
   iDatosAgregarTicket,
   iInventario,
@@ -44,6 +45,11 @@ export class vInventario implements iInventario {
   ) as HTMLButtonElement | null;
   private btnBorrarHistorial = document.getElementById("btn-borrar-historial");
   private btnNuevoProducto = document.getElementById("btn-nuevo-producto");
+  private btnMigrarNube = document.getElementById("btn-migrar-nube");
+  private btnEstadoConexion = document.getElementById("estado-conexion");
+  private textoEstadoConexion = document.getElementById(
+    "estado-conexion-texto"
+  );
 
   private pantallaPanel = document.getElementById("pantalla-panel");
   private pantallaInventario = document.getElementById("pantalla-inventario");
@@ -187,11 +193,20 @@ export class vInventario implements iInventario {
   }
 
   private configurarFiltrosMovil(): void {
-    if (window.matchMedia("(max-width: 768px)").matches) {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const sincronizar = (esMovil: boolean): void => {
       document
         .querySelectorAll<HTMLDetailsElement>(".filtros-avanzados")
-        .forEach((el) => el.removeAttribute("open"));
-    }
+        .forEach((el) => {
+          if (esMovil) {
+            el.removeAttribute("open");
+          } else {
+            el.setAttribute("open", "");
+          }
+        });
+    };
+    sincronizar(mq.matches);
+    mq.addEventListener("change", (e) => sincronizar(e.matches));
   }
 
   private obtenerFechaLocalHoy(): string {
@@ -601,6 +616,29 @@ export class vInventario implements iInventario {
     contenedor.classList.toggle("is-loading", estado === "cargando");
     contenedor.classList.toggle("is-offline", estado === "offline");
     contenedor.setAttribute("aria-busy", String(estado === "cargando"));
+  }
+
+  actualizarEstadoConexion(texto: string, estado: EstadoConexion): void {
+    if (this.textoEstadoConexion) {
+      this.textoEstadoConexion.textContent = texto;
+    }
+    if (!this.btnEstadoConexion) return;
+    this.btnEstadoConexion.classList.toggle("is-local", estado === "local");
+    this.btnEstadoConexion.classList.toggle("is-online", estado === "online");
+    this.btnEstadoConexion.classList.toggle("is-offline", estado === "offline");
+    this.btnEstadoConexion.classList.toggle(
+      "is-syncing",
+      estado === "sincronizando"
+    );
+  }
+
+  configurarModoNube(esNube: boolean, esAdmin: boolean): void {
+    if (this.btnMigrarNube) {
+      this.btnMigrarNube.hidden = !(esNube && esAdmin);
+    }
+    if (this.btnBorrarHistorial && esNube) {
+      this.btnBorrarHistorial.hidden = true;
+    }
   }
 
   renderizarTabla(
@@ -1391,6 +1429,14 @@ export class vInventario implements iInventario {
 
   onAbrirModalTasaBCV(callback: () => void): void {
     this.btnTasaBCV?.addEventListener("click", callback);
+  }
+
+  onMigrarNube(callback: () => void): void {
+    this.btnMigrarNube?.addEventListener("click", callback);
+  }
+
+  onSincronizarPendientes(callback: () => void): void {
+    this.btnEstadoConexion?.addEventListener("click", callback);
   }
 
   onReintentarTasaBCV(callback: () => void): void {

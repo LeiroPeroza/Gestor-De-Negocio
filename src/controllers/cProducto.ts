@@ -1,4 +1,5 @@
 import { iDatosProducto, iProducto } from "../interfaces/iProducto.js";
+import { iRepositorio } from "../interfaces/iRepositorio.js";
 import { mInventario } from "../models/mInventario.js";
 import { mProducto } from "../models/mProducto.js";
 import { mProductoPeso } from "../models/mProductoPeso.js";
@@ -7,20 +8,23 @@ import { mProductoUnidad } from "../models/mProductoUnidad.js";
 export class cProducto {
   private modelo: mInventario;
   private vista: iProducto;
+  private repositorio: iRepositorio;
   private alGuardar: (mensaje: string) => void;
 
   constructor(
     modelo: mInventario,
     vista: iProducto,
+    repositorio: iRepositorio,
     alGuardar: (mensaje: string) => void
   ) {
     this.modelo = modelo;
     this.vista = vista;
+    this.repositorio = repositorio;
     this.alGuardar = alGuardar;
 
-    this.vista.onGuardar((datos, codigoEdicion) =>
-      this.guardarProducto(datos, codigoEdicion)
-    );
+    this.vista.onGuardar((datos, codigoEdicion) => {
+      void this.guardarProducto(datos, codigoEdicion);
+    });
   }
 
   abrirEdicion(codigo: string): void {
@@ -29,10 +33,10 @@ export class cProducto {
     this.vista.abrirEdicion(producto.toJSON());
   }
 
-  private guardarProducto(
+  private async guardarProducto(
     datos: iDatosProducto,
     codigoEdicion: string | null
-  ): void {
+  ): Promise<void> {
     this.vista.limpiarError();
 
     if (!datos.nombre) {
@@ -97,6 +101,15 @@ export class cProducto {
     }
 
     if (codigoEdicion !== null) {
+      const resNube = await this.repositorio.guardarProducto(
+        producto.toJSON(),
+        true
+      );
+      if (!resNube.ok) {
+        this.vista.mostrarError(resNube.mensaje);
+        return;
+      }
+
       const resultado = this.modelo.actualizarProducto(codigoEdicion, producto);
       if (!resultado.ok) {
         this.vista.mostrarError(resultado.mensaje);
@@ -104,7 +117,18 @@ export class cProducto {
       }
       this.vista.limpiar();
       this.vista.cerrar();
-      this.alGuardar(resultado.mensaje);
+      this.alGuardar(
+        this.repositorio.modo === "nube" ? resNube.mensaje : resultado.mensaje
+      );
+      return;
+    }
+
+    const resNube = await this.repositorio.guardarProducto(
+      producto.toJSON(),
+      false
+    );
+    if (!resNube.ok) {
+      this.vista.mostrarError(resNube.mensaje);
       return;
     }
 
@@ -112,9 +136,11 @@ export class cProducto {
     this.vista.limpiar();
     this.vista.cerrar();
     this.alGuardar(
-      `Producto "${producto.nombre}" agregado (Costo $${producto.precioCompraUSD.toFixed(
-        2
-      )} / Venta $${producto.precioVentaUSD.toFixed(2)}).`
+      this.repositorio.modo === "nube"
+        ? resNube.mensaje
+        : `Producto "${producto.nombre}" agregado (Costo $${producto.precioCompraUSD.toFixed(
+            2
+          )} / Venta $${producto.precioVentaUSD.toFixed(2)}).`
     );
   }
 }
