@@ -6,12 +6,18 @@ import {
 } from "../interfaces/iProducto.js";
 
 export class vProducto implements iProducto {
-  private modal = document.getElementById("modal-producto");
+  private modal = document.getElementById(
+    "modal-producto"
+  ) as HTMLDialogElement | null;
+  private formProducto = document.getElementById(
+    "form-producto"
+  ) as HTMLFormElement | null;
   private tituloModal = document.getElementById("titulo-modal-producto");
   private btnNuevo = document.getElementById("btn-nuevo-producto");
   private btnCerrar = document.getElementById("btn-cerrar-modal");
   private btnGuardar = document.getElementById("btn-guardar-producto");
   private cajaError = document.getElementById("error-modal-producto");
+  private focoPrevio: HTMLElement | null = null;
 
   private inputNombre = document.getElementById(
     "input-nombre"
@@ -61,11 +67,10 @@ export class vProducto implements iProducto {
       }
     });
 
-    document.addEventListener("keydown", (e: KeyboardEvent) => {
-      if (e.key === "Escape" && this.modal && !this.modal.hidden) {
-        this.cerrar();
-        this.limpiar();
-      }
+    this.modal?.addEventListener("cancel", (e: Event) => {
+      e.preventDefault();
+      this.cerrar();
+      this.limpiar();
     });
 
     this.selectTipo?.addEventListener("change", () => {
@@ -121,8 +126,8 @@ export class vProducto implements iProducto {
 
     if (Number.isNaN(compra) || Number.isNaN(venta)) {
       this.previewMargen.textContent =
-        "Ingresa costo y precio de venta para calcular tu ganancia unitaria.";
-      this.previewMargen.classList.remove("es-advertencia");
+        "Ingresa costo y precio de venta para calcular la ganancia unitaria";
+      this.previewMargen.classList.remove("es-advertencia", "es-positivo");
       return;
     }
 
@@ -134,8 +139,9 @@ export class vProducto implements iProducto {
       const signo = ganancia < 0 ? "-" : "";
       this.previewMargen.textContent = `Aviso: el precio de venta no supera el costo (${signo}$${Math.abs(
         ganancia
-      ).toFixed(2)} / ${unidad}).`;
+      ).toFixed(2)} / ${unidad})`;
       this.previewMargen.classList.add("es-advertencia");
+      this.previewMargen.classList.remove("es-positivo");
       return;
     }
 
@@ -145,12 +151,14 @@ export class vProducto implements iProducto {
       2
     )} / ${unidad}${textoPorcentaje}`;
     this.previewMargen.classList.remove("es-advertencia");
+    this.previewMargen.classList.add("es-positivo");
   }
 
   onGuardar(
     callback: (datos: iDatosProducto, codigoEdicion: string | null) => void
   ): void {
-    this.btnGuardar?.addEventListener("click", () => {
+    const manejar = (e: Event): void => {
+      e.preventDefault();
       const tipo: TipoProducto =
         this.selectTipo?.value === "peso" ? "peso" : "unidad";
 
@@ -166,19 +174,28 @@ export class vProducto implements iProducto {
         },
         this.codigoEdicion
       );
-    });
+    };
+
+    if (this.formProducto) {
+      this.formProducto.addEventListener("submit", manejar);
+    } else {
+      this.btnGuardar?.addEventListener("click", manejar);
+    }
   }
 
   abrir(): void {
     this.codigoEdicion = null;
     this.limpiar();
     if (this.tituloModal) {
-      this.tituloModal.textContent = "Agregar Nuevo Producto";
+      this.tituloModal.textContent = "Nuevo producto";
     }
     if (this.btnGuardar) {
       this.btnGuardar.textContent = "Guardar";
     }
-    if (this.modal) this.modal.hidden = false;
+    if (this.modal && !this.modal.open) {
+      this.focoPrevio = document.activeElement as HTMLElement | null;
+      this.modal.showModal();
+    }
     this.inputNombre?.focus();
   }
 
@@ -187,7 +204,7 @@ export class vProducto implements iProducto {
     this.limpiarError();
 
     if (this.tituloModal) {
-      this.tituloModal.textContent = "Editar Producto";
+      this.tituloModal.textContent = "Editar producto";
     }
     if (this.btnGuardar) {
       this.btnGuardar.textContent = "Guardar cambios";
@@ -213,14 +230,21 @@ export class vProducto implements iProducto {
 
     this.actualizarCamposPorTipo();
     this.actualizarPreviewMargen();
-    if (this.modal) this.modal.hidden = false;
+    if (this.modal && !this.modal.open) {
+      this.focoPrevio = document.activeElement as HTMLElement | null;
+      this.modal.showModal();
+    }
     this.inputNombre?.focus();
   }
 
   cerrar(): void {
-    if (this.modal) this.modal.hidden = true;
+    if (this.modal?.open) {
+      this.modal.close();
+    }
     this.codigoEdicion = null;
     this.limpiarError();
+    this.focoPrevio?.focus();
+    this.focoPrevio = null;
   }
 
   limpiar(): void {

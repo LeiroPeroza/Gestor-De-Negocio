@@ -9,7 +9,21 @@ export class cInventario {
         this.modelo = modelo;
         this.vista = vista;
         this.vista.onAgregarAlTicket((datos) => this.agregarAlTicket(datos));
+        this.vista.onCambiarCantidadCarrito((indice, direccion) => this.cambiarCantidadCarrito(indice, direccion));
         this.vista.onEliminarDelCarrito((indice) => this.eliminarDelCarrito(indice));
+        this.vista.onAbrirModalTasaBCV(() => {
+            this.vista.abrirModalTasaBCV(this.modelo.tasaActualBCV, this.modelo.tieneTasaBCV);
+        });
+        this.vista.onReintentarTasaBCV(() => {
+            void this.cargarTasaBCV(true);
+        });
+        this.vista.onGuardarTasaManual((tasa) => this.guardarTasaManual(tasa));
+        window.addEventListener("beforeunload", (e) => {
+            if (this.modelo.carritoActual.length > 0) {
+                e.preventDefault();
+                e.returnValue = "";
+            }
+        });
         this.vista.onProcesarTicket(() => this.procesarTicket());
         this.vista.onCancelarTicket(() => this.cancelarTicket());
         this.vista.onEditarProducto((codigo) => {
@@ -154,6 +168,26 @@ export class cInventario {
         this.vista.renderizarCarrito(this.modelo.carritoActual, this.modelo.calcResumenCarrito(), this.modelo.tasaActualBCV);
         this.vista.reiniciarFormularioTicket();
     }
+    cambiarCantidadCarrito(indice, direccion) {
+        this.vista.limpiarErrorTicket();
+        const resultado = this.modelo.actualizarCantidadCarrito(indice, direccion);
+        if (!resultado.ok && resultado.mensaje) {
+            this.vista.mostrarErrorTicket(resultado.mensaje);
+            return;
+        }
+        this.vista.renderizarCarrito(this.modelo.carritoActual, this.modelo.calcResumenCarrito(), this.modelo.tasaActualBCV);
+    }
+    guardarTasaManual(tasa) {
+        if (Number.isNaN(tasa) || tasa <= 0) {
+            this.vista.mostrarErrorTasaBCV("Ingresa una tasa válida mayor a 0 (ej: 948.46).");
+            return;
+        }
+        this.modelo.tasaActualBCV = +tasa.toFixed(2);
+        this.vista.actualizarTasaBCV(`Tasa BCV (manual): Bs ${this.modelo.tasaActualBCV.toFixed(2)}`, "ok");
+        this.vista.cerrarModalTasaBCV();
+        this.refrescarVistas();
+        this.vista.mostrarNotificacion(`Tasa BCV manual guardada: Bs ${this.modelo.tasaActualBCV.toFixed(2)}`);
+    }
     eliminarDelCarrito(indice) {
         this.modelo.eliminarDelCarrito(indice);
         this.vista.renderizarCarrito(this.modelo.carritoActual, this.modelo.calcResumenCarrito(), this.modelo.tasaActualBCV);
@@ -180,7 +214,7 @@ export class cInventario {
         this.vista.reiniciarFormularioTicket();
         this.vista.mostrarPantalla("historial");
     }
-    async cargarTasaBCV() {
+    async cargarTasaBCV(notificarResultado = false) {
         try {
             this.vista.actualizarTasaBCV("Tasa BCV: Consultando...", "cargando");
             const respuesta = await fetch("https://ve.dolarapi.com/v1/dolares/oficial");
@@ -191,11 +225,23 @@ export class cInventario {
                 throw new Error("Respuesta sin tasa promedio");
             this.modelo.tasaActualBCV = datos.promedio;
             this.vista.actualizarTasaBCV(`Tasa BCV: Bs ${this.modelo.tasaActualBCV.toFixed(2)}`, "ok");
+            this.vista.cerrarModalTasaBCV();
             this.refrescarVistas();
+            if (notificarResultado) {
+                this.vista.mostrarNotificacion(`Tasa BCV actualizada: Bs ${this.modelo.tasaActualBCV.toFixed(2)}`);
+            }
         }
         catch (error) {
             console.error("Error consultando DolarAPI:", error);
-            this.vista.actualizarTasaBCV(`Tasa BCV (offline): Bs ${this.modelo.tasaActualBCV.toFixed(2)}`, "offline");
+            if (this.modelo.tieneTasaBCV) {
+                this.vista.actualizarTasaBCV(`Tasa BCV (offline): Bs ${this.modelo.tasaActualBCV.toFixed(2)}`, "offline");
+            }
+            else {
+                this.vista.actualizarTasaBCV("Tasa BCV sin conexión", "offline");
+            }
+            if (notificarResultado) {
+                this.vista.mostrarErrorTasaBCV("No se pudo consultar DolarAPI. Ingresa una tasa manual para continuar.");
+            }
             this.refrescarVistas();
         }
     }

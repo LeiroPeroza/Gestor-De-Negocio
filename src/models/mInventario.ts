@@ -43,7 +43,8 @@ export class mInventario {
   private _listaProductos: mProducto[] = [];
   private _carritoActual: iItemCarrito[] = [];
   private _historialTransacciones: mTransaccion[] = [];
-  private _tasaActualBCV: number = 1.0;
+  private _tasaActualBCV: number = 0;
+  private _tieneTasaBCV: boolean = false;
 
   constructor() {
     this.cargarDeStorage();
@@ -65,12 +66,17 @@ export class mInventario {
     const tasa = +valor;
     if (!Number.isNaN(tasa) && tasa > 0) {
       this._tasaActualBCV = tasa;
+      this._tieneTasaBCV = true;
       localStorage.setItem(KEY_TASA_BCV, String(tasa));
     }
   }
 
   get tasaActualBCV(): number {
     return this._tasaActualBCV;
+  }
+
+  get tieneTasaBCV(): boolean {
+    return this._tieneTasaBCV && this._tasaActualBCV > 0;
   }
 
   obtenerFechaLocalHoy(): string {
@@ -571,6 +577,74 @@ export class mInventario {
     return { ok: true };
   }
 
+  actualizarCantidadCarrito(
+    indice: number,
+    direccion: -1 | 1
+  ): { ok: boolean; mensaje?: string } {
+    if (indice < 0 || indice >= this._carritoActual.length) {
+      return { ok: false, mensaje: "No se encontró el artículo en el ticket." };
+    }
+
+    const item = this._carritoActual[indice];
+    const producto = this.buscarProducto(item.codigo);
+    if (!producto) {
+      return {
+        ok: false,
+        mensaje: `El artículo "${item.nombre}" ya no existe en el inventario.`,
+      };
+    }
+
+    const paso = producto instanceof mProductoPeso ? producto.pesoMinimoKg : 1;
+    const nuevaCantidad = +(item.cantidad + direccion * paso).toFixed(3);
+
+    if (nuevaCantidad <= 0) {
+      this.eliminarDelCarrito(indice);
+      return { ok: true };
+    }
+
+    if (!producto.validarCantidad(nuevaCantidad)) {
+      if (direccion < 0) {
+        this.eliminarDelCarrito(indice);
+        return { ok: true };
+      }
+      return {
+        ok: false,
+        mensaje:
+          producto.tipo() === "unidad"
+            ? "La cantidad debe ser un número entero mayor a 0."
+            : "La cantidad debe ser igual o mayor al peso mínimo configurado.",
+      };
+    }
+
+    if (item.tipoOperacion === "venta") {
+      const yaEnOtrasLineas =
+        this.cantidadVentaEnCarrito(item.codigo) - item.cantidad;
+      const disponible = +(producto.cantidad - yaEnOtrasLineas).toFixed(3);
+      if (nuevaCantidad > disponible) {
+        return {
+          ok: false,
+          mensaje: `Stock insuficiente para ${producto.nombre}. Disponible para vender: ${producto.formatearCantidad(
+            Math.max(disponible, 0)
+          )}.`,
+        };
+      }
+    }
+
+    item.cantidad = nuevaCantidad;
+    item.subtotalUSD = producto.calcSubtotalPorOperacionUSD(
+      nuevaCantidad,
+      item.tipoOperacion
+    );
+    item.ivaUSD = producto.calcIVA(item.subtotalUSD);
+    item.totalUSD = +(item.subtotalUSD + item.ivaUSD).toFixed(2);
+    item.gananciaUSD = producto.calcGananciaOperacionUSD(
+      nuevaCantidad,
+      item.tipoOperacion
+    );
+
+    return { ok: true };
+  }
+
   eliminarDelCarrito(indice: number): void {
     if (indice >= 0 && indice < this._carritoActual.length) {
       this._carritoActual.splice(indice, 1);
@@ -800,6 +874,7 @@ export class mInventario {
     const tasaGuardada = localStorage.getItem(KEY_TASA_BCV);
     if (tasaGuardada && +tasaGuardada > 0) {
       this._tasaActualBCV = +tasaGuardada;
+      this._tieneTasaBCV = true;
     }
 
     try {

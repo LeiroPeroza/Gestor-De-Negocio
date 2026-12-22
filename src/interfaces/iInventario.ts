@@ -87,10 +87,19 @@ export interface iInventario {
   abrirCierreDiario(cierre: iCierreDiario): void;
   renderizarCierreDiario(cierre: iCierreDiario): void;
   cerrarCierreDiario(): void;
+  abrirModalTasaBCV(tasaActual: number, tieneTasa: boolean): void;
+  cerrarModalTasaBCV(): void;
+  mostrarErrorTasaBCV(mensaje: string): void;
   descargarArchivo(archivo: iArchivoExportado): void;
 
   onAgregarAlTicket(callback: (datos: iDatosAgregarTicket) => void): void;
+  onCambiarCantidadCarrito(
+    callback: (indice: number, direccion: -1 | 1) => void
+  ): void;
   onEliminarDelCarrito(callback: (indice: number) => void): void;
+  onReintentarTasaBCV(callback: () => void): void;
+  onGuardarTasaManual(callback: (tasa: number) => void): void;
+  onAbrirModalTasaBCV(callback: () => void): void;
   onProcesarTicket(callback: () => void): void;
   onCancelarTicket(callback: () => void): void;
   onEditarProducto(callback: (codigo: string) => void): void;
